@@ -1,0 +1,6 @@
+[package]
+name = "backrooms-audio"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+backrooms-core = { path = "../backrooms-core" }

@@ -1,0 +1,8 @@
+[package]
+name = "backrooms-renderer"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+backrooms-core = { path = "../backrooms-core" }
+glow = "0.18"

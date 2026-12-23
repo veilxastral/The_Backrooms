@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Only back up non-sensitive user preferences (exclude future auth/session tokens) -->
+        <include domain="sharedpref" path="." />
+        <exclude domain="sharedpref" path="auth_tokens.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+        <exclude domain="sharedpref" path="auth_tokens.xml" />
+    </device-transfer>
+</data-extraction-rules>

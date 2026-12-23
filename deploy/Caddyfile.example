@@ -1,0 +1,31 @@
+# Caddy alternative (only if Caddy owns ports 80/443 instead of Nginx)
+# Replace eaquel.blahaj.tr with your real domain (e.g. eaquelstudios.com)
+
+backrooms.eaquel.blahaj.tr {
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Content-Security-Policy "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self' mailto:; frame-ancestors 'none';"
+    }
+
+    handle /healthz {
+        reverse_proxy 127.0.0.1:8088
+    }
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8088
+    }
+
+    handle /ws {
+        reverse_proxy 127.0.0.1:8088
+    }
+
+    handle {
+        root * /var/www/backrooms-site
+        file_server
+    }
+}

@@ -1,0 +1,21 @@
+[package]
+name = "backrooms-server"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "backrooms-server"
+path = "src/main.rs"
+
+[dependencies]
+backrooms-core = { path = "../backrooms-core" }
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+futures-util = "0.3"
+uuid = { version = "1", features = ["v4"] }
+rand = "0.9"
+
+[dev-dependencies]
+tokio-tungstenite = "0.29"

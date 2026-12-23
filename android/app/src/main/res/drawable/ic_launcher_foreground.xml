@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left perspective yellow corridor wall -->
+    <path
+        android:fillColor="#CBB453"
+        android:pathData="M14,18 L40,36 L40,74 L14,94 Z" />
+    <!-- Right perspective yellow corridor wall (slightly shaded) -->
+    <path
+        android:fillColor="#A7923E"
+        android:pathData="M94,18 L68,36 L68,74 L94,94 Z" />
+    <!-- Vertical wallpaper stripe shadows -->
+    <path
+        android:fillColor="#1A000000"
+        android:pathData="M21,23h3v65h-3zM30,29h2v52h-2zM76,29h2v52h-2zM84,23h3v65h-3z" />
+    <!-- Baseboards -->
+    <path
+        android:fillColor="#3A2F14"
+        android:pathData="M14,90 L40,71 L40,74 L14,94 Z" />
+    <path
+        android:fillColor="#2E2510"
+        android:pathData="M94,90 L68,71 L68,74 L94,94 Z" />
+    <!-- Recessed back corridor panel -->
+    <path
+        android:fillColor="#7E6E2E"
+        android:pathData="M40,36 L68,36 L68,74 L40,74 Z" />
+    <!-- Eerie dark doorway void centered in perspective -->
+    <path
+        android:fillColor="#080A08"
+        android:pathData="M46,43 L62,43 L62,74 L46,74 Z" />
+    <!-- Subtle crimson inner doorway glint (entity hint) -->
+    <path
+        android:fillColor="#55E0483A"
+        android:pathData="M53,55a1,1 0 1,0 2,0a1,1 0 1,0 -2,0" />
+    <!-- Ceiling trapezoid -->
+    <path
+        android:fillColor="#5A5026"
+        android:pathData="M14,18 L94,18 L68,36 L40,36 Z" />
+    <!-- Bright glowing overhead fluorescent light strip -->
+    <path
+        android:fillColor="#FFF4BE"
+        android:pathData="M39,23 L69,23 L64,29 L44,29 Z" />
+    <!-- Soft outer light halo -->
+    <path
+        android:fillColor="#44E8C547"
+        android:pathData="M35,21 L73,21 L67,31 L41,31 Z" />
+    <!-- Perspective floor pool of fluorescent light -->
+    <path
+        android:fillColor="#30FFEFA8"
+        android:pathData="M40,74 L68,74 L80,94 L28,94 Z" />
+    <!-- Minimal camcorder viewfinder corner ticks -->
+    <path
+        android:fillColor="#DDE8C547"
+        android:pathData="M24,24h6v1.6h-4.4v4.4h-1.6zM84,24v6h-1.6v-4.4h-4.4v-1.6zM24,84v-6h1.6v4.4h4.4v1.6zM84,84h-6v-1.6h4.4v-4.4h1.6z" />
+    <!-- Tiny REC dot -->
+    <path
+        android:fillColor="#E0483A"
+        android:pathData="M73,30.5a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0" />
+</vector>

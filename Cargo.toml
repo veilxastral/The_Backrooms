@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/backrooms-core",
+    "crates/backrooms-audio",
+    "crates/backrooms-renderer",
+    "crates/backrooms-server",
+    "crates/backrooms-client",
+    "crates/backrooms-preview",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[profile.dev]
+opt-level = 1

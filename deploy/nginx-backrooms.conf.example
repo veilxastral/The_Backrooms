@@ -1,0 +1,99 @@
+# Nginx coexistence config for BACKROOMS: LIMINAL on Debian 13 (77.216.133.227)
+# Domain: backrooms.eaquel.blahaj.tr  |  Support: eaquelxonline@gmail.com
+#
+# IMPORTANT — READ `ss -tlnp` FIRST!
+# Your VPS has nginx listening on BOTH:
+#   - 0.0.0.0:443  (likely an nginx `stream {}` SNI router for xray 4431..4435!)
+#   - 127.0.0.1:10443 (internal HTTPS termination backend behind stream {})
+#
+# Run on VPS before choosing Option A vs Option B:
+#   grep -rn "10443\|ssl_preread\|stream" /etc/nginx/
+#
+# - If nginx `stream {}` owns port 443 -> use OPTION A (listen on 127.0.0.1:10443 ssl)
+#   AND add `backrooms.eaquel.blahaj.tr` to the SNI `map` routing to `127.0.0.1:10443`.
+# - If `http {}` owns port 443 directly -> use OPTION B (listen on 443 ssl).
+# Never touch xray (4431-4435, 10000, 10085), freedom-server (9929, 18080), or 2053/8443!
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name backrooms.eaquel.blahaj.tr;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/backrooms-site;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    # --- OPTION A (if nginx stream{} owns :443 and forwards web SNI to 127.0.0.1:10443) ---
+    listen 127.0.0.1:10443 ssl;
+    # Check whether existing server blocks on 10443 use `proxy_protocol`! If so, add `proxy_protocol`.
+    http2 on;
+
+    # --- OPTION B (ONLY if stream{} is NOT listening on :443) ---
+    # listen 443 ssl;
+    # listen [::]:443 ssl;
+    # http2 on;
+
+    server_name backrooms.eaquel.blahaj.tr;
+
+    # Issue cert using webroot so nginx stream/xray isn't disturbed:
+    # certbot certonly --webroot -w /var/www/backrooms-site -d backrooms.eaquel.blahaj.tr
+    ssl_certificate     /etc/letsencrypt/live/backrooms.eaquel.blahaj.tr/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/backrooms.eaquel.blahaj.tr/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Content-Security-Policy "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self' mailto:; frame-ancestors 'none';" always;
+
+    root /var/www/backrooms-site;
+    index index.html;
+
+    location / {
+        try_files $uri $uri.html $uri/ =404;
+    }
+
+    # Authoritative game server (127.0.0.1:8088 — verified free from ss -tlnp)
+    location = /healthz {
+        proxy_pass http://127.0.0.1:8088/healthz;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8088;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /ws {
+        proxy_pass http://127.0.0.1:8088/ws;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    access_log /var/log/nginx/backrooms.access.log;
+    error_log  /var/log/nginx/backrooms.error.log warn;
+}
+
+# If OPTION A applies, add this line inside your existing `stream { map $ssl_preread_server_name $backend { ... } }`:
+#     backrooms.eaquel.blahaj.tr    127.0.0.1:10443;

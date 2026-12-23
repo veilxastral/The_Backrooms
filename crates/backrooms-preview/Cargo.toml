@@ -1,0 +1,9 @@
+[package]
+name = "backrooms-preview"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+backrooms-core = { path = "../backrooms-core" }
+backrooms-renderer = { path = "../backrooms-renderer" }
+png = "0.18"

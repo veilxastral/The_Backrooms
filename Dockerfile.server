@@ -1,0 +1,45 @@
+# Multi-stage production Dockerfile for BACKROOMS: LIMINAL authoritative server
+FROM rust:1-slim-bookworm AS builder
+
+WORKDIR /app
+
+# Copy workspace manifests first to leverage Docker layer caching.
+COPY Cargo.toml Cargo.lock ./
+COPY crates/backrooms-core/Cargo.toml crates/backrooms-core/Cargo.toml
+COPY crates/backrooms-server/Cargo.toml crates/backrooms-server/Cargo.toml
+COPY crates/backrooms-audio/Cargo.toml crates/backrooms-audio/Cargo.toml
+COPY crates/backrooms-renderer/Cargo.toml crates/backrooms-renderer/Cargo.toml
+COPY crates/backrooms-client/Cargo.toml crates/backrooms-client/Cargo.toml
+COPY crates/backrooms-preview/Cargo.toml crates/backrooms-preview/Cargo.toml
+
+# Stub unused workspace members so cargo resolves the workspace cleanly.
+RUN mkdir -p crates/backrooms-audio/src crates/backrooms-renderer/src \
+             crates/backrooms-client/src crates/backrooms-preview/src \
+             crates/backrooms-core/src crates/backrooms-server/src && \
+    echo "pub fn _stub() {}" > crates/backrooms-audio/src/lib.rs && \
+    echo "pub fn _stub() {}" > crates/backrooms-renderer/src/lib.rs && \
+    echo "pub fn _stub() {}" > crates/backrooms-client/src/lib.rs && \
+    echo "fn main() {}" > crates/backrooms-preview/src/main.rs && \
+    echo "pub fn _stub() {}" > crates/backrooms-core/src/lib.rs && \
+    echo "fn main() {}" > crates/backrooms-server/src/main.rs
+
+COPY crates/backrooms-core/src crates/backrooms-core/src
+COPY crates/backrooms-server/src crates/backrooms-server/src
+
+RUN cargo build --release --locked -p backrooms-server
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd --system --create-home --uid 10001 backrooms
+
+COPY --from=builder /app/target/release/backrooms-server /usr/local/bin/backrooms-server
+
+USER backrooms
+ENV HOST=0.0.0.0
+ENV PORT=8080
+EXPOSE 8080
+
+ENTRYPOINT ["/usr/local/bin/backrooms-server"]

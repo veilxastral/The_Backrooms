@@ -1,0 +1,10 @@
+[package]
+name = "backrooms-core"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+path = "Library.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

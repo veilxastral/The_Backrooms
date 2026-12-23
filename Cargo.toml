@@ -1,12 +1,12 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/backrooms-core",
-    "crates/backrooms-audio",
-    "crates/backrooms-renderer",
-    "crates/backrooms-server",
-    "crates/backrooms-client",
-    "crates/backrooms-preview",
+    "Core",
+    "Audio",
+    "Renderer",
+    "Server",
+    "Client",
+    "Preview",
 ]
 
 [workspace.package]

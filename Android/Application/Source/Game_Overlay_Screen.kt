@@ -1285,50 +1285,57 @@ private fun InGameChatPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(s.chatHeader, fontFamily = MonoFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp, color = LiminalColors.PhosphorCyan)
-                Icon(Icons.Rounded.Close, contentDescription = s.close, tint = LiminalColors.BoneMuted, modifier = Modifier.size(14.dp).clickable(onClick = onClose))
+                Text(s.chatHeader, fontFamily = MonoFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = LiminalColors.PhosphorCyan)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clickable(onClick = onClose),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = s.close, tint = LiminalColors.BoneMuted, modifier = Modifier.size(16.dp))
+                }
             }
             LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(messages) { entry ->
                     Text(
                         text = if (entry.isSystem) "[SYS] ${entry.text}" else "${entry.senderName}: ${entry.text}",
                         fontFamily = MonoFamily,
-                        fontSize = 9.sp,
+                        fontSize = 10.5.sp,
                         color = if (entry.isSystem) LiminalColors.AmberPhosphor else LiminalColors.BoneWhite
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(26.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(3.dp))
                         .background(Color(0x99070906))
-                        .border(0.8.dp, LiminalColors.HairlineSubtle, RoundedCornerShape(2.dp))
-                        .padding(horizontal = 6.dp),
+                        .border(0.8.dp, LiminalColors.HairlineSubtle, RoundedCornerShape(3.dp))
+                        .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    if (draft.isEmpty()) Text(s.chatHint, fontFamily = MonoFamily, fontSize = 8.5.sp, color = LiminalColors.BoneFaint)
+                    if (draft.isEmpty()) Text(s.chatHint, fontFamily = MonoFamily, fontSize = 10.5.sp, color = LiminalColors.BoneFaint)
                     BasicTextField(
                         value = draft,
                         onValueChange = onDraftChange,
                         singleLine = true,
                         cursorBrush = SolidColor(LiminalColors.PhosphorCyan),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        textStyle = TextStyle(fontFamily = MonoFamily, fontSize = 9.5.sp, color = LiminalColors.BoneWhite),
+                        textStyle = TextStyle(fontFamily = MonoFamily, fontSize = 11.sp, color = LiminalColors.BoneWhite),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(3.dp))
                         .background(LiminalColors.PhosphorCyan)
                         .clickable(onClick = onSend),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = s.send, tint = LiminalColors.ObsidianDeep, modifier = Modifier.size(14.dp))
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = s.send, tint = LiminalColors.ObsidianDeep, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -1416,12 +1423,19 @@ private fun LoreNoteModal(
                         text = "$header // $code",
                         fontFamily = MonoFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         letterSpacing = 1.2.sp,
                         color = Color(0xFF5D5337)
                     )
                 }
-                Icon(Icons.Rounded.Close, contentDescription = dismissText, tint = LiminalColors.TapeInk, modifier = Modifier.size(18.dp).clickable(onClick = onDismiss))
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = dismissText, tint = LiminalColors.TapeInk, modifier = Modifier.size(20.dp))
+                }
             }
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0x441E1C15)))
             Text(

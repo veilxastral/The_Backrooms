@@ -591,14 +591,14 @@ void main() {
         ? u_water_tint
         : vec3(0.06, 0.34, 0.38);
     vec3 refl_col = dot(u_sky_tint, vec3(1.0)) > 0.001
-        ? pow(max(u_sky_tint, vec3(0.0001)), vec3(2.2)) * 1.15 + deep_col * 0.45
-        : vec3(0.45, 0.72, 0.76);
-    vec3 col = mix(deep_col, refl_col, clamp(fresnel * 1.15, 0.14, 0.94));
+        ? pow(max(u_sky_tint, vec3(0.0001)), vec3(2.2)) * 0.42 + deep_col * 0.62
+        : vec3(0.08, 0.16, 0.22) + deep_col * 0.55;
+    vec3 col = mix(deep_col, refl_col, clamp(fresnel * 0.85, 0.10, 0.72));
 
     // Specular glints from overhead skylight / moon
     vec3 sky_l = normalize(vec3(0.24, 0.95, 0.18));
     vec3 h_sky = normalize(V + sky_l);
-    col += mix(vec3(0.75, 0.98, 1.0), refl_col * 1.6, 0.45) * pow(max(dot(N, h_sky), 0.0), 120.0) * 1.4;
+    col += mix(vec3(0.75, 0.98, 1.0), refl_col * 1.4, 0.45) * pow(max(dot(N, h_sky), 0.0), 110.0) * 1.25;
 
     for (int i = 0; i < 8; i++) {
         if (i >= u_num_lights) break;
@@ -628,8 +628,8 @@ void main() {
     }
 
     // Subtle shimmering edge foam / meniscus against tiled walls, pillars, or wooden piers
-    float foam = smoothstep(0.78, 0.42, v_edge_ao) * 0.24;
-    vec3 foam_col = mix(vec3(0.76, 0.94, 0.96), refl_col * 1.4, 0.35);
+    float foam = smoothstep(0.78, 0.42, v_edge_ao) * 0.14;
+    vec3 foam_col = mix(vec3(0.58, 0.78, 0.84), refl_col * 1.25, 0.35);
     col = mix(col, foam_col, foam);
 
     float fog_d = dist * u_fog_density;
@@ -639,7 +639,7 @@ void main() {
     if (u_apply_tonemap > 0.5) {
         out_col = pow(agx_tonemap(out_col * u_exposure), vec3(1.0 / 2.2));
     }
-    float alpha = clamp(mix(0.46, 0.84, fresnel) + foam * 0.35, 0.42, 0.90);
+    float alpha = clamp(mix(0.62, 0.90, fresnel) + foam * 0.25, 0.58, 0.94);
     frag_color = vec4(out_col, alpha);
 }
 "#;
@@ -976,16 +976,16 @@ void main() {
         // DustMotes: warm golden drifting specks
         vel = vec3(0.08, 0.03 + rnd.y * 0.04, -0.06);
         sway_amp = 0.35;
-        size = mix(0.025, 0.055, rnd.x);
+        size = mix(0.011, 0.024, rnd.x);
         col = vec3(1.0, 0.91, 0.66);
-        alpha = mix(0.20, 0.50, rnd.z);
+        alpha = mix(0.14, 0.34, rnd.z);
     } else if (u_kind == 2) {
         // Steam: rising soft warm mist wisps
         vel = vec3(0.10, 0.72 + rnd.y * 0.45, 0.06);
         sway_amp = 0.45;
-        size = mix(0.24, 0.48, rnd.x);
+        size = mix(0.14, 0.28, rnd.x);
         col = vec3(0.92, 0.85, 0.78);
-        alpha = mix(0.06, 0.14, rnd.z);
+        alpha = mix(0.035, 0.085, rnd.z);
     } else if (u_kind == 3) {
         // Sparks: snapping cyan/amber electrical flecks
         vel = vec3(0.25 * (rnd.x - 0.5) * 3.0, -2.4 - rnd.y * 2.0, 0.25 * (rnd.z - 0.5) * 3.0);
@@ -1000,9 +1000,9 @@ void main() {
         // WaterMist: cool floating Poolrooms/ocean droplets
         vel = vec3(0.16, 0.10 + rnd.y * 0.12, -0.10);
         sway_amp = 0.30;
-        size = mix(0.04, 0.11, rnd.x);
+        size = mix(0.018, 0.046, rnd.x);
         col = vec3(0.76, 0.97, 1.0);
-        alpha = mix(0.14, 0.34, rnd.z);
+        alpha = mix(0.09, 0.20, rnd.z);
     } else if (u_kind == 5) {
         // Spores: bioluminescent cavern teal/emerald motes
         vel = vec3(0.06, 0.14 + rnd.y * 0.16, 0.05);
@@ -1077,7 +1077,7 @@ void main() {
     float ceil_lim = max(u_ceiling_h - 0.12, 1.2);
     float y_fade = smoothstep(0.02, 0.32, center.y) * (1.0 - smoothstep(ceil_lim - 0.55, ceil_lim + 0.10, center.y));
     float d = length(rel);
-    float dist_fade = smoothstep(0.42, 1.35, d) * (1.0 - smoothstep(7.5, 11.2, d));
+    float dist_fade = smoothstep(0.95, 2.25, d) * (1.0 - smoothstep(7.5, 11.2, d));
 
     vec2 c = a_corner * stretch * size;
     if (spin_rate > 0.01) {

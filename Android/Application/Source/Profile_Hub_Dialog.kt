@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -108,6 +109,7 @@ fun ProfileHubDialog(
             .fillMaxSize()
             .background(Color(0xB8040604))
             .clickable(onClick = onDismiss)
+            .safeDrawingPadding()
             .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -191,7 +193,7 @@ fun ProfileHubDialog(
                         }
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(44.dp)
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(Color(0x661C2017))
                                 .border(0.8.dp, LiminalColors.HairlineSubtle, RoundedCornerShape(3.dp))
@@ -202,7 +204,7 @@ fun ProfileHubDialog(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = s.close,
                                 tint = LiminalColors.BoneMuted,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -329,7 +331,7 @@ private fun HubTabChip(
     val shape = RoundedCornerShape(3.dp)
     Row(
         modifier = modifier
-            .height(34.dp)
+            .height(40.dp)
             .clip(shape)
             .background(if (selected) accent.copy(alpha = 0.22f) else Color(0x66121610))
             .border(1.dp, if (selected) accent else LiminalColors.HairlineSubtle, shape)
@@ -342,15 +344,15 @@ private fun HubTabChip(
             imageVector = icon,
             contentDescription = null,
             tint = if (selected) accent else LiminalColors.BoneMuted,
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(15.dp)
         )
         Spacer(Modifier.width(5.dp))
         Text(
             text = label,
             fontFamily = MonoFamily,
             fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold,
-            fontSize = 10.sp,
-            letterSpacing = 0.9.sp,
+            fontSize = 11.sp,
+            letterSpacing = 0.7.sp,
             color = if (selected) accent else LiminalColors.BoneMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

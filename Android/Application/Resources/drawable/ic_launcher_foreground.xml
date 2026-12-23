@@ -51,12 +51,12 @@
     <path
         android:fillColor="#30FFEFA8"
         android:pathData="M40,74 L68,74 L80,94 L28,94 Z" />
-    <!-- Minimal camcorder viewfinder corner ticks -->
+    <!-- Minimal camcorder viewfinder corner ticks (kept inside 66dp circular safe zone) -->
     <path
         android:fillColor="#DDE8C547"
-        android:pathData="M24,24h6v1.6h-4.4v4.4h-1.6zM84,24v6h-1.6v-4.4h-4.4v-1.6zM24,84v-6h1.6v4.4h4.4v1.6zM84,84h-6v-1.6h4.4v-4.4h1.6z" />
+        android:pathData="M32,32h6v1.8h-4.2v4.2h-1.8zM76,32v6h-1.8v-4.2h-4.2v-1.8zM32,76v-6h1.8v4.2h4.2v1.8zM76,76h-6v-1.8h4.2v-4.2h1.8z" />
     <!-- Tiny REC dot -->
     <path
         android:fillColor="#E0483A"
-        android:pathData="M73,30.5a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0" />
+        android:pathData="M67,36.5a2.1,2.1 0 1,0 4.2,0a2.1,2.1 0 1,0 -4.2,0" />
 </vector>

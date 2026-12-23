@@ -283,7 +283,14 @@ pub unsafe fn draw_contact_shadow(
         gl.enable(glow::BLEND);
         gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
         gl.depth_mask(false);
-        for (scale, a_mult, dy) in [(1.18f32, 0.24f32, 0.008f32), (0.82, 0.36, 0.011), (0.48, 0.48, 0.014)] {
+        for (scale, a_mult, dy) in [
+            (1.36f32, 0.06f32, 0.006f32),
+            (1.16, 0.09, 0.008),
+            (0.96, 0.12, 0.010),
+            (0.76, 0.14, 0.012),
+            (0.56, 0.15, 0.014),
+            (0.36, 0.14, 0.016),
+        ] {
             let m = trs([x, floor_y + dy, z], 0.0, 0.0, 0.0, [radius_x * scale * 2.0, 1.0, radius_z * scale * 2.0]);
             draw_mesh(
                 gl,
@@ -661,19 +668,19 @@ pub unsafe fn draw_bacteria(
             * (0.045 + e.twitch * 0.16 + if chase { 0.08 } else { 0.0 })
     };
     let breathe = 1.0 + (time_sec * if chase { 6.2 } else { 1.9 } + seed).sin() * 0.025;
-    let sway_z = (time_sec * if chase { 8.4 } else { 2.3 } + seed).sin() * if chase { 0.12 } else { 0.055 } + jit(2.1);
-    let lunge_x = if chase { 0.24 } else { 0.06 } + jit(4.1) * 0.4;
+    let sway_z = (time_sec * if chase { 8.4 } else { 2.3 } + seed).sin() * if chase { 0.12 } else { 0.07 } + 0.06 + jit(2.1);
+    let lunge_x = if chase { 0.28 } else { 0.15 } + jit(4.1) * 0.4;
     let bob_y = ((time_sec * if chase { 10.5 } else { 3.2 } + seed).sin().abs()) * if chase { 0.10 } else { 0.03 };
 
     let root = Mat4::translation(e.x, floor_y + bob_y, e.z)
-        .mul(Mat4::rotate_y(-e.yaw + jit(0.3) * 0.6))
+        .mul(Mat4::rotate_y(-e.yaw + 0.12 + jit(0.3) * 0.6))
         .mul(Mat4::rotate_x(lunge_x))
         .mul(rotate_z(sway_z))
         .mul(Mat4::scale(1.0 / breathe.sqrt(), breathe, 1.0 / breathe.sqrt()));
 
     let pbr_entity = DrawStyle {
         mat: MaterialId::SolidWhite,
-        tint: [0.82, 0.80, 0.78],
+        tint: [0.58, 0.54, 0.50],
         rough: -1.0,
         metal: -1.0,
         ..Default::default()
@@ -1918,10 +1925,10 @@ pub unsafe fn draw_fuse_box(
 
     unsafe {
         draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.04, 0.0], 0.0, 0.0, 0.0, [0.58, 0.08, 0.44])), DrawStyle { mat: MaterialId::PropMetal, tint: [0.22, 0.24, 0.25], rough: 0.52, metal: 0.78, ..Default::default() });
-        draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.62, 0.0], 0.0, 0.0, 0.0, [0.16, 1.12, 0.14])), DrawStyle { mat: MaterialId::PropMetal, tint: [0.28, 0.30, 0.32], rough: 0.48, metal: 0.80, ..Default::default() });
+        draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.44, 0.04], 0.0, 0.0, 0.0, [0.16, 0.84, 0.14])), DrawStyle { mat: MaterialId::PropMetal, tint: [0.28, 0.30, 0.32], rough: 0.48, metal: 0.80, ..Default::default() });
         // Real CC0 Poly Haven Power_Box_One.bmesh rotated PI so the open breaker panel faces -Z (player!)
         gl.disable(glow::CULL_FACE);
-        prims.assets.power_box.draw(gl, u, atlas, &root.mul(trs([0.12, 0.88, -0.04], 0.0, PI, 0.0, [0.90, 0.94, 0.78])), pbr_default);
+        prims.assets.power_box.draw(gl, u, atlas, &root.mul(trs([0.12, 0.88, -0.06], 0.0, PI, 0.0, [0.90, 0.94, 0.78])), pbr_default);
         gl.enable(glow::CULL_FACE);
         draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 1.69, -0.16], 0.0, 0.0, 0.0, [0.46, 0.09, 0.05])), DrawStyle { mat: MaterialId::HazardStripe, tint: [1.0, 1.0, 1.0], rough: 0.55, metal: 0.1, ..Default::default() });
         let lever_rx = if f.activated { -0.55 } else { 0.65 };
@@ -1930,8 +1937,8 @@ pub unsafe fn draw_fuse_box(
         draw_mesh(gl, u, atlas, &prims.sphere, &root.mul(trs([-0.14, 1.56, -0.18], 0.0, 0.0, 0.0, [0.09, 0.09, 0.05])), led_style);
         draw_mesh(gl, u, atlas, &prims.lathe_lamp, &root.mul(trs([0.0, 1.72, 0.0], 0.0, 0.0, 0.0, [0.16, 0.22, 0.16])), led_style);
         // Slim steel conduit mount + CC0 security_camera overlooking the fuse panel corridor
-        draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([0.22, 1.92, 0.08], 0.0, 0.0, 0.0, [0.04, 0.56, 0.04])), DrawStyle { mat: MaterialId::PropMetal, tint: [0.24, 0.26, 0.28], rough: 0.45, metal: 0.82, ..Default::default() });
-        draw_security_camera_with_led(gl, u, atlas, prims, &root.mul(Mat4::translation(0.22, 2.08, -0.02)), time_sec, f.x + f.z, pbr_default);
+        draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([0.22, 1.92, 0.12], 0.0, 0.0, 0.0, [0.04, 0.56, 0.04])), DrawStyle { mat: MaterialId::PropMetal, tint: [0.24, 0.26, 0.28], rough: 0.45, metal: 0.82, ..Default::default() });
+        draw_security_camera_with_led(gl, u, atlas, prims, &root.mul(Mat4::translation(0.22, 2.08, 0.02)), time_sec, f.x + f.z, pbr_default);
     }
     vols.push(VolItem {
         model: root.mul(trs([0.0, 1.78, 0.0], 0.0, 0.0, 0.0, [0.76, 0.76, 0.76])),

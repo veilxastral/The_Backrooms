@@ -592,7 +592,7 @@ fn main() {
         let mut world = WorldCache::new(seed + 23, Some(BiomeId::Level2PipeDreams), 64);
         let (eye, dir, base_yaw, _) = find_open_spot(&mut world, 0, 0, 1.56, false);
         let r = right_of(dir);
-        let (sx, sz) = safe_point(&mut world, eye[0] + dir[0] * 7.2, eye[2] + dir[1] * 7.2);
+        let (sx, sz) = safe_point(&mut world, eye[0] + dir[0] * 7.2 + r[0] * 1.15, eye[2] + dir[1] * 7.2 + r[1] * 1.15);
         let entities = vec![make_entity(3, EntityKind::Smiler, sx, sz, eye, EntityAiState::Stalk, 0.30)];
         let extra_props = vec![
             PropSpec {
@@ -1342,7 +1342,7 @@ fn main() {
             },
         ];
         // Fuse box objective renders the mounted industrial security camera overhead!
-        let (fx, fz) = safe_point(&mut world, eye[0] + dir[0] * 6.0 + r[0] * 1.5, eye[2] + dir[1] * 6.0 + r[1] * 1.5);
+        let (fx, fz) = safe_point(&mut world, eye[0] + dir[0] * 6.8 + r[0] * 2.55, eye[2] + dir[1] * 6.8 + r[1] * 2.55);
         let fuses = vec![FuseState {
             id: 2401,
             sector_x: 0,
@@ -1390,13 +1390,13 @@ fn main() {
             },
         ];
         let scene = RenderScene {
-            cam_eye: eye,
-            cam_yaw: base_yaw,
+            cam_eye: [eye[0] - r[0] * 0.72, eye[1], eye[2] - r[1] * 0.72],
+            cam_yaw: base_yaw + 0.08,
             cam_pitch: 0.04,
             time_sec: 6.1,
             sanity: 100.0,
             entity_danger: 0.0,
-            flashlight_on: false,
+            flashlight_on: true,
             battery: 100.0,
             extra_props: &extra_props,
             ..Default::default()
@@ -1517,11 +1517,11 @@ fn main() {
         let (eye, dir, base_yaw, _) = find_open_spot(&mut world, 0, 0, 1.54, false);
         let r = right_of(dir);
         let (gx, gz) = safe_point(&mut world, eye[0] + dir[0] * 7.8, eye[2] + dir[1] * 7.8);
-        let (fx, fz) = safe_point(&mut world, eye[0] + dir[0] * 6.0 + r[0] * 2.10, eye[2] + dir[1] * 6.0 + r[1] * 2.10);
+        let (fx, fz) = safe_point(&mut world, eye[0] + dir[0] * 6.4 + r[0] * 2.55, eye[2] + dir[1] * 6.4 + r[1] * 2.55);
 
-        let (p_sprint_x, p_sprint_z) = safe_point(&mut world, eye[0] + dir[0] * 4.5 - r[0] * 1.45, eye[2] + dir[1] * 4.5 - r[1] * 1.45);
-        let (p_crouch_x, p_crouch_z) = safe_point(&mut world, eye[0] + dir[0] * 4.2, eye[2] + dir[1] * 4.2);
-        let (p_jump_x, p_jump_z) = safe_point(&mut world, eye[0] + dir[0] * 4.5 + r[0] * 1.45, eye[2] + dir[1] * 4.5 + r[1] * 1.45);
+        let (p_sprint_x, p_sprint_z) = safe_point(&mut world, eye[0] + dir[0] * 4.4 - r[0] * 1.75, eye[2] + dir[1] * 4.4 - r[1] * 1.75);
+        let (p_crouch_x, p_crouch_z) = safe_point(&mut world, eye[0] + dir[0] * 4.1 - r[0] * 0.45, eye[2] + dir[1] * 4.1 - r[1] * 0.45);
+        let (p_jump_x, p_jump_z) = safe_point(&mut world, eye[0] + dir[0] * 4.2 + r[0] * 0.85, eye[2] + dir[1] * 4.2 + r[1] * 0.85);
 
         let face_cam = |x: f32, z: f32| yaw_toward([x, 0.0, z], eye[0], eye[2]) + 0.35;
         let players = vec![

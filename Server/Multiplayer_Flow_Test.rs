@@ -561,11 +561,12 @@ async fn four_player_full_multiplayer_flow_and_host_migration() {
     let (re_id, re_tok) = hello(&mut c1_re, "Alpha", HazmatColor::HazardYellow, Some(tok1.clone())).await;
     assert_eq!(re_id, id1);
     assert_eq!(re_tok, tok1);
+    let migrated_host_id = migrated_host.expect("migrated host id");
     recv_until(&mut c1_re, Duration::from_secs(3), |m| match m {
         ServerMsg::RoomJoined { snapshot } => {
             assert_eq!(snapshot.code, room_code);
-            // Host already migrated to id2, so reconnect keeps id2 as host.
-            assert_eq!(snapshot.host_id, id2);
+            // Host already migrated to the next connected member, so reconnect keeps that host.
+            assert_eq!(snapshot.host_id, migrated_host_id);
             Some(())
         }
         _ => None,

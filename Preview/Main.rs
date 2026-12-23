@@ -1659,6 +1659,25 @@ fn main() {
         capture(&mut renderer, &mut world, &scene, out_dir, "28_noclip_transition_fx.png", &mut stats_rows);
     }
 
+    // -------------------------------------------------------------------------
+    // 29 & 30: Phase 2 CC0 High-Detail Entities & Props Studio Showcases
+    // -------------------------------------------------------------------------
+    for (mode, fname) in [
+        (0u32, "29_phase2_entities_showcase.png"),
+        (1u32, "30_phase2_props_showcase.png"),
+    ] {
+        renderer.render_showcase(mode);
+        renderer.render_showcase(mode);
+        let rgba = renderer.read_pixels_rgba();
+        let (mr, mg, mb, std_lum, non_black) = image_stats(&rgba);
+        save_png(&out_dir.join(fname), WIDTH as u32, HEIGHT as u32, &rgba)
+            .expect("save showcase png failed");
+        println!(
+            "Saved {fname} | mean RGB=({mr:.1}, {mg:.1}, {mb:.1}) | lum std={std_lum:.1} | non-black={non_black:.1}%"
+        );
+        stats_rows.push((fname.to_string(), mr, mg, mb, std_lum, non_black));
+    }
+
     if let Some(err) = renderer.last_error() {
         eprintln!("Renderer reported error: {err}");
         std::process::exit(1);

@@ -25,9 +25,12 @@ android {
     sourceSets {
         getByName("main") {
             manifest.srcFile("AndroidManifest.xml")
-            java.setSrcDirs(listOf("Source"))
-            res.setSrcDirs(listOf("Resources"))
-            jniLibs.setSrcDirs(listOf("Native_Libraries"))
+            java.directories.clear()
+            java.directories.add("Source")
+            res.directories.clear()
+            res.directories.add("Resources")
+            jniLibs.directories.clear()
+            jniLibs.directories.add("Native_Libraries")
         }
     }
 

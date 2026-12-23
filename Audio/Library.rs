@@ -8,6 +8,8 @@
 pub mod ambience;
 #[path = "Signal_Processing.rs"]
 pub mod dsp;
+#[path = "Sample_Bank.rs"]
+pub mod sample_bank;
 #[path = "Sound_Effects.rs"]
 pub mod sfx;
 

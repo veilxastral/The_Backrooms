@@ -4,8 +4,8 @@
 use crate::chunk_mesh::Vertex;
 use crate::glb::PropAssetBank;
 use crate::rig::{
-    eval_humanoid_rig, eval_quadruped_rig, eval_secondary_chain, sample_hazmat_locomotion,
-    sample_humanoid_clip, AnimClip, HumanoidDimensions, HumanoidPose,
+    eval_humanoid_rig, eval_secondary_chain, sample_hazmat_locomotion, sample_humanoid_clip,
+    AnimClip, HumanoidDimensions, HumanoidPose,
 };
 use crate::shaders::{SceneUniforms, VolUniforms};
 use crate::textures::{MaterialId, TextureAtlas};
@@ -58,7 +58,7 @@ pub struct Primitives {
     pub lathe_gravestone: PrimitiveMesh,
     pub lathe_torso: PrimitiveMesh,
     pub shadow_disc: PrimitiveMesh,
-    // All 17 verified CC0 1.0 Poly Haven baked PBR prop assets (~2.42 MiB raw)
+    // All 38 verified CC0 1.0 Poly Haven + Grab3D PBR prop & sculpted entity assets (~4.82 MiB raw)
     pub assets: PropAssetBank,
 }
 
@@ -552,8 +552,8 @@ pub unsafe fn draw_hazmat_player_ex(
     }
 }
 
-/// The Bacteria / Howler: terrifying ~2.7m tall organic-wire horror with crooked ribcage struts,
-/// writhing secondary shoulder tendrils, elongated spider arms, splayed claws, and gaunt skull.
+/// The Bacteria / Howler: decimated 3,146-tri sculpted CC0 1.0 Backrooms Entity mesh (`Backrooms_Entity.bmesh`,
+/// 159.6k source tris) driven with eerie breathing, erratic twitching, stalk lean, chase lunge & glowing eyes!
 pub unsafe fn draw_bacteria(
     gl: &glow::Context,
     u: &SceneUniforms,
@@ -568,77 +568,44 @@ pub unsafe fn draw_bacteria(
     let seed = e.id as f32 * 7.31;
     let jit = |s: f32| {
         ((time_sec * freq + seed + s).sin() * 0.5 + (time_sec * freq * 2.17 + s * 3.1).cos() * 0.5)
-            * (0.07 + e.twitch * 0.24 + if chase { 0.14 } else { 0.0 })
+            * (0.045 + e.twitch * 0.16 + if chase { 0.08 } else { 0.0 })
     };
+    let breathe = 1.0 + (time_sec * if chase { 6.2 } else { 1.9 } + seed).sin() * 0.025;
+    let sway_z = (time_sec * if chase { 8.4 } else { 2.3 } + seed).sin() * if chase { 0.12 } else { 0.055 } + jit(2.1);
+    let lunge_x = if chase { 0.24 } else { 0.06 } + jit(4.1) * 0.4;
+    let bob_y = ((time_sec * if chase { 10.5 } else { 3.2 } + seed).sin().abs()) * if chase { 0.10 } else { 0.03 };
 
-    let mut pose = sample_humanoid_clip(AnimClip::from_ai_state(e.state), time_sec * if chase { 9.2 } else { 3.3 } + seed, time_sec, seed);
-    pose.spine_rot[2] += 0.10 + jit(2.1) * 0.45;
-    pose.head_rot[2] += -0.22 + jit(9.9) * 0.9;
-    pose.head_rot[0] += jit(7.7) * 0.4;
-    pose.l_arm_rot[0] += jit(4.1) * 0.4;
-    pose.r_arm_rot[0] += jit(8.2) * 0.4;
+    let root = Mat4::translation(e.x, floor_y + bob_y, e.z)
+        .mul(Mat4::rotate_y(-e.yaw + jit(0.3) * 0.6))
+        .mul(Mat4::rotate_x(lunge_x))
+        .mul(rotate_z(sway_z))
+        .mul(Mat4::scale(1.0 / breathe.sqrt(), breathe, 1.0 / breathe.sqrt()));
 
-    let root = Mat4::translation(e.x, floor_y, e.z).mul(Mat4::rotate_y(-e.yaw + jit(0.3) * 0.5));
-    let rig = eval_humanoid_rig(root, &HumanoidDimensions::BACTERIA, &pose);
-
-    let wire_style = DrawStyle { mat: MaterialId::L2Steel, tint: [0.068, 0.062, 0.056], rough: 0.72, metal: 0.24, ..Default::default() };
-    let dark_joint = solid([0.036, 0.033, 0.032], 0.84, 0.12);
-    let eye_col = if chase { [1.0, 0.82, 0.56] } else { [0.88, 0.86, 0.78] };
+    let pbr_entity = DrawStyle {
+        mat: MaterialId::SolidWhite,
+        tint: [0.82, 0.80, 0.78],
+        rough: -1.0,
+        metal: -1.0,
+        ..Default::default()
+    };
+    let eye_col = if chase { [1.0, 0.80, 0.50] } else { [0.92, 0.90, 0.82] };
 
     unsafe {
-        draw_contact_shadow(gl, u, atlas, prims, e.x, floor_y, e.z, 0.56, 0.56, 0.68);
-
-        // Multi-segment curved crooked spine & asymmetric ribcage wire cluster (continuous waist bridge)
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.pelvis.mul(trs([0.0, 0.14, 0.0], 0.0, 0.0, 0.06, [0.22, 0.44, 0.16])), dark_joint);
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.spine.mul(trs([0.0, 0.02, 0.0], 0.0, 0.0, 0.0, [0.105, 0.78, 0.095])), wire_style);
-        draw_mesh(gl, u, atlas, &prims.rounded_box, &rig.chest.mul(trs([0.0, -0.10, 0.0], 0.06, 0.24, -0.12, [0.28, 0.44, 0.14])), dark_joint);
-        // Jagged organic ribcage wire struts
-        for (oy, ang_z, len, dx) in [(-0.22f32, 0.85f32, 0.56f32, -0.12f32), (-0.08, -0.78, 0.68, 0.14), (0.04, 1.32, 0.74, 0.04), (0.14, -1.18, 0.62, -0.06)] {
-            draw_mesh(gl, u, atlas, &prims.capsule, &rig.chest.mul(trs([dx, oy, 0.03], 0.12, 0.0, ang_z, [0.042, len, 0.042])), wire_style);
+        draw_contact_shadow(gl, u, atlas, prims, e.x, floor_y, e.z, 0.64, 0.64, 0.74);
+        gl.disable(glow::CULL_FACE);
+        prims.assets.backrooms_entity.draw(gl, u, atlas, &root, pbr_entity);
+        gl.enable(glow::CULL_FACE);
+        // Subtle glowing pinpoint eyes aligned cleanly inside the head sockets
+        for sx in [-0.042f32, 0.042] {
+            draw_mesh(
+                gl,
+                u,
+                atlas,
+                &prims.sphere,
+                &root.mul(trs([sx, 2.56, -0.172], 0.0, 0.0, 0.0, [0.020, 0.016, 0.016])),
+                glow_style(eye_col, if chase { 3.8 } else { 2.0 }),
+            );
         }
-
-        // Writhing secondary shoulder tendrils (4-segment sinusoidal lag chains!)
-        for (sx, base_rz, phase_o) in [(-0.22f32, -0.58f32, 0.0f32), (-0.12, -0.28, 2.1), (0.20, 0.54, 4.3), (0.10, 0.30, 5.8)] {
-            let anchor = rig.chest.mul(Mat4::translation(sx, 0.08, 0.06));
-            let chain = eval_secondary_chain::<4>(anchor, 0.19, 0.24, base_rz, 0.28, 0.34, if chase { 9.5 } else { 3.6 }, time_sec, seed + phase_o, true);
-            for (i, seg) in chain.iter().enumerate() {
-                let d = 0.044 - i as f32 * 0.008;
-                draw_mesh(gl, u, atlas, &prims.capsule, &seg.mul(trs([0.0, 0.095, 0.0], 0.0, 0.0, 0.0, [d, 0.22, d])), wire_style);
-            }
-        }
-
-        // Elongated jointed legs + knee knots + splayed 3-claw feet
-        for (thigh, shin, foot) in [(rig.l_thigh, rig.l_shin, rig.l_foot), (rig.r_thigh, rig.r_shin, rig.r_foot)] {
-            draw_limb(gl, u, atlas, prims, &thigh, HumanoidDimensions::BACTERIA.thigh_len, 0.092, wire_style);
-            draw_mesh(gl, u, atlas, &prims.sphere, &shin.mul(Mat4::scale(0.115, 0.115, 0.115)), dark_joint);
-            draw_limb(gl, u, atlas, prims, &shin, HumanoidDimensions::BACTERIA.shin_len, 0.068, wire_style);
-            for c_ang in [-0.42f32, 0.0, 0.42] {
-                draw_mesh(gl, u, atlas, &prims.cone, &foot.mul(trs([c_ang * 0.09, 0.01, -0.10], -PI * 0.46, c_ang, 0.0, [0.038, 0.25, 0.038])), dark_joint);
-            }
-        }
-
-        // Hyper-long spider-like arms + curved claw fingers
-        for (ua, fa, hand) in [(rig.l_upper_arm, rig.l_forearm, rig.l_hand), (rig.r_upper_arm, rig.r_forearm, rig.r_hand)] {
-            draw_limb(gl, u, atlas, prims, &ua, HumanoidDimensions::BACTERIA.upper_arm_len, 0.050, wire_style);
-            draw_mesh(gl, u, atlas, &prims.sphere, &fa.mul(Mat4::scale(0.082, 0.082, 0.082)), dark_joint);
-            draw_limb(gl, u, atlas, prims, &fa, HumanoidDimensions::BACTERIA.forearm_len, 0.038, wire_style);
-            for f in [-0.38f32, -0.12, 0.14, 0.40] {
-                draw_mesh(gl, u, atlas, &prims.cone, &hand.mul(trs([f * 0.10, -0.13, -0.02], PI + 0.30, 0.0, f * 0.65, [0.020, 0.28, 0.020])), dark_joint);
-            }
-        }
-
-        // Gaunt tilted skull with hollow eye pits, gaping jaw, crooked antlers & pinpoint glints
-        draw_mesh(gl, u, atlas, &prims.sphere, &rig.head.mul(trs([0.0, 0.10, -0.02], 0.0, 0.0, 0.0, [0.22, 0.30, 0.22])), dark_joint);
-        // Gaping elongated jaw
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.head.mul(trs([0.0, -0.08, -0.06], 0.38 + jit(5.1) * 0.5, 0.0, 0.0, [0.10, 0.20, 0.09])), wire_style);
-        // Hollow recessed dark eye pits
-        for sx in [-0.052f32, 0.055] {
-            draw_mesh(gl, u, atlas, &prims.sphere, &rig.head.mul(trs([sx, 0.10, -0.105], 0.0, 0.0, 0.0, [0.055, 0.065, 0.04])), solid([0.008, 0.008, 0.010], 0.95, 0.0));
-            draw_mesh(gl, u, atlas, &prims.sphere, &rig.head.mul(trs([sx, 0.10, -0.122], 0.0, 0.0, 0.0, [0.022, 0.018, 0.018])), glow_style(eye_col, if chase { 3.8 } else { 2.0 }));
-        }
-        // Crooked wire antlers erupting off skull
-        draw_mesh(gl, u, atlas, &prims.arch_tube, &rig.head.mul(trs([-0.12, 0.22, 0.0], 0.15, 0.4, 0.72, [0.28, 0.34, 0.28])), wire_style);
-        draw_mesh(gl, u, atlas, &prims.arch_tube, &rig.head.mul(trs([0.13, 0.18, 0.02], -0.12, -0.35, -0.68, [0.24, 0.30, 0.24])), wire_style);
     }
 }
 
@@ -724,8 +691,8 @@ pub unsafe fn draw_smiler(
     });
 }
 
-/// The Hound: quadruped crouched hair-covered hunter with digitigrade hind limbs,
-/// shaggy shoulder ruff, long clawed forelimbs, and glowing eyes peering from dark matted hair.
+/// The Hound: decimated 2,388-tri sculpted CC0 1.0 Dire Wolf predator mesh (`Dire_Wolf.bmesh`,
+/// 400k source tris) animated with stalk sway, chase gallop lunge, and glowing predatory eyes!
 pub unsafe fn draw_hound(
     gl: &glow::Context,
     u: &SceneUniforms,
@@ -738,70 +705,40 @@ pub unsafe fn draw_hound(
     let chase = matches!(e.state, EntityAiState::Chase);
     let seed = e.id as f32 * 5.21;
     let phase = time_sec * if chase { 11.5 } else { 4.8 } + seed;
-    let root = Mat4::translation(e.x, floor_y, e.z).mul(Mat4::rotate_y(-e.yaw));
-    let rig = eval_quadruped_rig(root, AnimClip::from_ai_state(e.state), phase, time_sec, seed);
+    let bounce = (phase.sin().abs()) * if chase { 0.14 } else { 0.03 };
+    let pitch = if chase { (phase * 1.0).cos() * 0.14 - 0.08 } else { 0.03 * phase.sin() };
+    let sway = phase.sin() * if chase { 0.07 } else { 0.03 };
+    let breathe = 1.0 + (time_sec * 2.8 + seed).sin() * 0.03;
 
-    let skin_style = solid([0.16, 0.12, 0.10], 0.80, 0.04);
-    let dark_hair = solid([0.045, 0.040, 0.038], 0.90, 0.02);
-    let claw_style = solid([0.52, 0.46, 0.38], 0.45, 0.15);
+    let root = Mat4::translation(e.x, floor_y + bounce, e.z)
+        .mul(Mat4::rotate_y(-e.yaw))
+        .mul(Mat4::rotate_x(pitch))
+        .mul(rotate_z(sway))
+        .mul(Mat4::scale(1.06, 1.06 * breathe, 1.06));
+
+    let pbr_hound = DrawStyle {
+        mat: MaterialId::SolidWhite,
+        tint: [0.58, 0.50, 0.44],
+        rough: -1.0,
+        metal: -1.0,
+        ..Default::default()
+    };
     let eye_col = if chase { [1.0, 0.46, 0.14] } else { [1.0, 0.82, 0.44] };
 
     unsafe {
-        draw_contact_shadow(gl, u, atlas, prims, e.x, floor_y, e.z, 0.48, 0.72, 0.65);
-
-        // Arched muscular spine & pelvis/ribcage (fuller silhouette visible from head-on)
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.hips.mul(trs([0.0, 0.04, 0.0], PI * 0.5, 0.0, 0.0, [0.40, 0.56, 0.38])), skin_style);
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.spine.mul(trs([0.0, 0.08, 0.0], PI * 0.5, 0.0, 0.0, [0.34, 0.62, 0.32])), skin_style);
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.chest.mul(trs([0.0, 0.06, 0.0], PI * 0.48, 0.0, 0.0, [0.46, 0.62, 0.44])), skin_style);
-
-        // Shaggy raised shoulder ruff & matted mane spikes
-        for i in 0..7 {
-            let fx = (i as f32 - 3.0) * 0.055;
-            let rz = (i as f32 - 3.0) * 0.24;
-            draw_mesh(gl, u, atlas, &prims.cone, &rig.chest.mul(trs([fx, 0.18, -0.02], -0.45, 0.0, rz, [0.10, 0.28, 0.10])), dark_hair);
-        }
-
-        // Front long clawed grasping limbs
-        for (up, lo) in [(rig.fl_upper, rig.fl_lower), (rig.fr_upper, rig.fr_lower)] {
-            draw_limb(gl, u, atlas, prims, &up, 0.34, 0.115, skin_style);
-            draw_mesh(gl, u, atlas, &prims.sphere, &lo.mul(Mat4::scale(0.10, 0.10, 0.10)), skin_style);
-            draw_limb(gl, u, atlas, prims, &lo, 0.34, 0.09, skin_style);
-            for cx in [-0.04f32, 0.0, 0.04] {
-                draw_mesh(gl, u, atlas, &prims.cone, &lo.mul(trs([cx, -0.35, -0.06], -PI * 0.44, 0.0, 0.0, [0.024, 0.14, 0.024])), claw_style);
-            }
-        }
-
-        // Digitigrade bent hind legs (thigh -> shin -> hock -> clawed paw)
-        for (th, sh, hk) in [(rig.bl_thigh, rig.bl_shin, rig.bl_hock), (rig.br_thigh, rig.br_shin, rig.br_hock)] {
-            draw_limb(gl, u, atlas, prims, &th, 0.30, 0.14, skin_style);
-            draw_limb(gl, u, atlas, prims, &sh, 0.26, 0.095, skin_style);
-            draw_limb(gl, u, atlas, prims, &hk, 0.24, 0.075, skin_style);
-            for cx in [-0.03f32, 0.03] {
-                draw_mesh(gl, u, atlas, &prims.cone, &hk.mul(trs([cx, -0.25, -0.05], -PI * 0.45, 0.0, 0.0, [0.022, 0.12, 0.022])), claw_style);
-            }
-        }
-
-        // Hunched neck + matted hair cowl covering face + glowing peering eyes
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.neck.mul(trs([0.0, 0.04, -0.06], PI * 0.44, 0.0, 0.0, [0.22, 0.26, 0.20])), dark_hair);
-        draw_mesh(gl, u, atlas, &prims.sphere, &rig.head.mul(trs([0.0, 0.0, 0.0], 0.0, 0.0, 0.0, [0.28, 0.26, 0.30])), dark_hair);
-        // Hanging matted hair curtains draping past jaw
-        for sx in [-0.11f32, -0.05, 0.05, 0.11] {
-            draw_mesh(gl, u, atlas, &prims.cone, &rig.head.mul(trs([sx, -0.10, -0.08], PI - 0.12, 0.0, sx * 0.9, [0.08, 0.28, 0.08])), dark_hair);
-        }
-        // Fierce glowing amber-white eyes peering between hair strands
-        for sx in [-0.058f32, 0.058] {
-            draw_mesh(gl, u, atlas, &prims.sphere, &rig.head.mul(trs([sx, 0.02, -0.145], 0.0, 0.0, 0.0, [0.042, 0.030, 0.025])), glow_style(eye_col, if chase { 3.9 } else { 2.4 }));
-        }
-        // Snarling jaw fangs peeking beneath cowl
-        for sx in [-0.045f32, 0.0, 0.045] {
-            draw_mesh(gl, u, atlas, &prims.cone, &rig.head.mul(trs([sx, -0.09, -0.14], PI, 0.0, 0.0, [0.022, 0.06, 0.022])), claw_style);
-        }
-
-        // Twitching thin tail chain
-        let tail = eval_secondary_chain::<3>(rig.hips.mul(Mat4::translation(0.0, 0.08, 0.20)), 0.16, 0.95, 0.0, 0.22, 0.35, if chase { 9.0 } else { 4.2 }, time_sec, seed, true);
-        for (i, seg) in tail.iter().enumerate() {
-            let d = 0.055 - i as f32 * 0.014;
-            draw_mesh(gl, u, atlas, &prims.capsule, &seg.mul(trs([0.0, 0.08, 0.0], 0.0, 0.0, 0.0, [d, 0.18, d])), skin_style);
+        draw_contact_shadow(gl, u, atlas, prims, e.x, floor_y, e.z, 0.52, 0.82, 0.70);
+        gl.disable(glow::CULL_FACE);
+        prims.assets.dire_wolf.draw(gl, u, atlas, &root, pbr_hound);
+        gl.enable(glow::CULL_FACE);
+        for sx in [-0.056f32, 0.056] {
+            draw_mesh(
+                gl,
+                u,
+                atlas,
+                &prims.sphere,
+                &root.mul(trs([sx, 0.79, -0.70], 0.0, 0.0, 0.0, [0.028, 0.020, 0.020])),
+                glow_style(eye_col, if chase { 3.9 } else { 2.4 }),
+            );
         }
     }
 }
@@ -894,8 +831,8 @@ pub unsafe fn draw_partygoer(
     }
 }
 
-/// Skin-Stealer: bulky unsettling asymmetrical humanoid w/ sagging right shoulder, pale stitched
-/// seam torso, oversized dangling forearms, hollow socket face, stiff shuffle -> explosive jerky chase.
+/// Skin-Stealer: decimated 2,588-tri sculpted CC0 1.0 Horror Monster mesh (`Horror_Monster.bmesh`,
+/// 400k source tris) animated with unsettling asymmetric limp sway, jerky chase lunge & glowing eye gleams!
 pub unsafe fn draw_skin_stealer(
     gl: &glow::Context,
     u: &SceneUniforms,
@@ -907,58 +844,42 @@ pub unsafe fn draw_skin_stealer(
 ) {
     let chase = matches!(e.state, EntityAiState::Chase);
     let seed = e.id as f32 * 6.43;
-    let mut pose = sample_humanoid_clip(AnimClip::from_ai_state(e.state), time_sec * if chase { 10.2 } else { 2.7 } + seed, time_sec, seed);
-    // Unsettling sagging right shoulder & stiff limp tilt
-    pose.r_clavicle_rot[2] += -0.26;
-    pose.chest_rot[2] += -0.10;
-    pose.head_rot[2] += 0.24 + if chase { (time_sec * 18.0).sin() * 0.15 } else { 0.0 };
+    let phase = time_sec * if chase { 10.2 } else { 2.7 } + seed;
+    let limp_z = 0.08 + phase.sin() * if chase { 0.14 } else { 0.06 };
+    let jerk_y = if chase { (time_sec * 18.0).sin() * 0.06 } else { 0.0 };
+    let lunge_x = if chase { 0.20 } else { 0.04 };
+    let bob = (phase.sin().abs()) * if chase { 0.09 } else { 0.025 };
+    let breathe = 1.0 + (time_sec * 2.1 + seed).sin() * 0.028;
 
-    let root = Mat4::translation(e.x, floor_y, e.z).mul(Mat4::rotate_y(-e.yaw));
-    let rig = eval_humanoid_rig(root, &HumanoidDimensions::SKIN_STEALER, &pose);
+    let root = Mat4::translation(e.x, floor_y + bob, e.z)
+        .mul(Mat4::rotate_y(-e.yaw + jerk_y))
+        .mul(Mat4::rotate_x(lunge_x))
+        .mul(rotate_z(limp_z))
+        .mul(Mat4::scale(1.04, 1.04 * breathe, 1.04));
 
-    let flesh_style = solid([0.66, 0.58, 0.52], 0.72, 0.02);
-    let seam_style = solid([0.18, 0.07, 0.06], 0.85, 0.04);
-    let socket_style = solid([0.02, 0.02, 0.025], 0.92, 0.0);
+    let pbr_monster = DrawStyle {
+        mat: MaterialId::SolidWhite,
+        tint: [0.84, 0.78, 0.74],
+        rough: -1.0,
+        metal: -1.0,
+        ..Default::default()
+    };
 
     unsafe {
-        draw_contact_shadow(gl, u, atlas, prims, e.x, floor_y, e.z, 0.52, 0.52, 0.68);
-
-        // Bulky asymmetrical stitched torso (continuous waist bridge)
-        draw_mesh(gl, u, atlas, &prims.rounded_box, &rig.pelvis.mul(trs([0.0, 0.04, 0.0], 0.0, 0.0, 0.0, [0.40, 0.24, 0.28])), flesh_style);
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.pelvis.mul(trs([0.0, 0.16, 0.0], 0.0, 0.0, 0.0, [0.38, 0.30, 0.28])), flesh_style);
-        draw_mesh(gl, u, atlas, &prims.lathe_torso, &rig.spine.mul(trs([0.0, -0.26, 0.0], 0.0, 0.0, -0.06, [0.54, 0.88, 0.38])), flesh_style);
-        // Diagonal dark stitched seam across torso with cross-stitches
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.chest.mul(trs([0.0, -0.08, -0.18], 0.0, 0.0, 0.52, [0.022, 0.56, 0.022])), seam_style);
-        for i in 0..6 {
-            let t = i as f32 * 0.08 - 0.20;
-            draw_mesh(gl, u, atlas, &prims.cube, &rig.chest.mul(trs([t * -0.5, -0.08 + t * 0.86, -0.19], 0.0, 0.0, -1.05, [0.065, 0.012, 0.012])), seam_style);
+        draw_contact_shadow(gl, u, atlas, prims, e.x, floor_y, e.z, 0.58, 0.58, 0.72);
+        gl.disable(glow::CULL_FACE);
+        prims.assets.horror_monster.draw(gl, u, atlas, &root, pbr_monster);
+        gl.enable(glow::CULL_FACE);
+        for sx in [-0.044f32, 0.026] {
+            draw_mesh(
+                gl,
+                u,
+                atlas,
+                &prims.sphere,
+                &root.mul(trs([sx, 2.025, -0.168], 0.0, 0.0, 0.0, [0.018, 0.016, 0.015])),
+                glow_style([0.96, 0.90, 0.76], if chase { 3.2 } else { 1.6 }),
+            );
         }
-
-        // Thick uneven legs
-        for (th, sh, ft, s_mul) in [(rig.l_thigh, rig.l_shin, rig.l_foot, 1.0f32), (rig.r_thigh, rig.r_shin, rig.r_foot, 1.12)] {
-            draw_limb(gl, u, atlas, prims, &th, HumanoidDimensions::SKIN_STEALER.thigh_len, 0.18 * s_mul, flesh_style);
-            draw_limb(gl, u, atlas, prims, &sh, HumanoidDimensions::SKIN_STEALER.shin_len, 0.155 * s_mul, flesh_style);
-            draw_mesh(gl, u, atlas, &prims.rounded_box, &ft.mul(trs([0.0, 0.055, -0.05], 0.0, 0.0, 0.0, [0.18 * s_mul, 0.11, 0.30])), flesh_style);
-        }
-
-        // Oversized dangling forearms & large pale grasping hands
-        for (ua, fa, hd) in [(rig.l_upper_arm, rig.l_forearm, rig.l_hand), (rig.r_upper_arm, rig.r_forearm, rig.r_hand)] {
-            draw_limb(gl, u, atlas, prims, &ua, HumanoidDimensions::SKIN_STEALER.upper_arm_len, 0.15, flesh_style);
-            draw_limb(gl, u, atlas, prims, &fa, HumanoidDimensions::SKIN_STEALER.forearm_len, 0.165, flesh_style);
-            draw_mesh(gl, u, atlas, &prims.rounded_box, &hd.mul(trs([0.0, -0.07, 0.0], 0.0, 0.0, 0.0, [0.13, 0.18, 0.11])), flesh_style);
-            for fx in [-0.045f32, -0.015, 0.015, 0.045] {
-                draw_mesh(gl, u, atlas, &prims.capsule, &hd.mul(trs([fx, -0.18, -0.02], 0.25, 0.0, 0.0, [0.024, 0.12, 0.024])), seam_style);
-            }
-        }
-
-        // Thick hunched neck + hollow socket face with uncanny faint eye gleam
-        draw_mesh(gl, u, atlas, &prims.capsule, &rig.neck.mul(trs([0.0, 0.02, 0.0], 0.0, 0.0, 0.0, [0.22, 0.16, 0.20])), flesh_style);
-        draw_mesh(gl, u, atlas, &prims.sphere, &rig.head.mul(trs([0.0, 0.08, 0.0], 0.0, 0.0, 0.0, [0.28, 0.34, 0.27])), flesh_style);
-        for sx in [-0.068f32, 0.068] {
-            draw_mesh(gl, u, atlas, &prims.sphere, &rig.head.mul(trs([sx, 0.11, -0.115], 0.0, 0.0, 0.0, [0.065, 0.078, 0.04])), socket_style);
-            draw_mesh(gl, u, atlas, &prims.sphere, &rig.head.mul(trs([sx, 0.11, -0.135], 0.0, 0.0, 0.0, [0.018, 0.018, 0.014])), glow_style([0.92, 0.90, 0.80], if chase { 2.8 } else { 1.3 }));
-        }
-        draw_mesh(gl, u, atlas, &prims.rounded_box, &rig.head.mul(trs([0.0, -0.02, -0.118], 0.0, 0.0, 0.08, [0.13, 0.055, 0.03])), socket_style);
     }
 }
 
@@ -1064,8 +985,8 @@ unsafe fn draw_security_camera_with_led(
     }
 }
 
-/// High-detail multi-part models for ALL 28 world `PropKind`s (integrating all 17 real CC0
-/// Poly Haven textured PBR meshes with smooth-shaded procedural hero assemblies!).
+/// High-detail multi-part models for ALL 28 world `PropKind`s (integrating real CC0 Poly Haven
+/// and Grab3D textured PBR meshes with smooth-shaded procedural hero assemblies!).
 pub unsafe fn draw_world_prop(
     gl: &glow::Context,
     u: &SceneUniforms,
@@ -1114,21 +1035,22 @@ pub unsafe fn draw_world_prop(
                 prims.assets.cassette_player.draw(gl, u, atlas, &root.mul(trs([0.42, 0.80, -0.10], 0.0, -0.38, 0.0, [1.25, 1.25, 1.25])), pbr_default);
             }
             PropKind::OfficeDesk => {
-                // Real CC0 Poly Haven wooden_table_02 + monitor + keyboard + school_chair + metal_trash_can + cassette_player
+                // Real CC0 Poly Haven wooden_table_02 + monitor + keyboard + school_chair + metal_trash_can + rotating storytelling accents
                 prims.assets.wooden_table.draw(gl, u, atlas, &root.mul(Mat4::scale(1.12, 1.0, 1.0)), pbr_default);
                 draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.22, 0.825, -0.08], 0.0, -0.22, 0.0, [0.22, 0.05, 0.18])), solid([0.62, 0.60, 0.56], 0.55, 0.08));
                 draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.22, 1.02, -0.08], 0.0, -0.22, 0.0, [0.44, 0.36, 0.36])), solid([0.76, 0.74, 0.68], 0.52, 0.08));
                 draw_mesh(gl, u, atlas, &prims.quad, &root.mul(trs([0.18, 1.03, 0.105], 0.0, -0.22, 0.0, [0.34, 0.25, 1.0])), solid([0.12, 0.18, 0.20], 0.12, 0.25));
                 draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([-0.04, 0.825, 0.16], 0.0, -0.10, 0.0, [0.40, 0.035, 0.14])), solid([0.80, 0.78, 0.74], 0.56, 0.06));
-                // Real CC0 cassette_player resting on tabletop (y=0.80)
-                prims.assets.cassette_player.draw(gl, u, atlas, &root.mul(trs([-0.38, 0.80, -0.06], 0.0, 0.32, 0.0, [1.25, 1.25, 1.25])), pbr_default);
-                // Real CC0 school_chair tucked in front facing desk (seat front is +Z -> rotate Y by PI)
+                match prop_hash.rem_euclid(4) {
+                    0 => prims.assets.cassette_player.draw(gl, u, atlas, &root.mul(trs([-0.38, 0.80, -0.06], 0.0, 0.32, 0.0, [1.25, 1.25, 1.25])), pbr_default),
+                    1 => prims.assets.old_camcorder.draw(gl, u, atlas, &root.mul(trs([-0.38, 0.80, -0.02], 0.0, 0.55, 0.0, [1.05, 1.05, 1.05])), pbr_default),
+                    2 => prims.assets.boombox.draw(gl, u, atlas, &root.mul(trs([-0.36, 0.80, -0.08], 0.0, 0.28, 0.0, [0.95, 0.95, 0.95])), pbr_default),
+                    _ => prims.assets.porcelain_mask.draw(gl, u, atlas, &root.mul(trs([-0.36, 0.80, 0.04], -1.15, 0.25, 0.0, [1.05, 1.05, 1.05])), pbr_default),
+                }
                 prims.assets.school_chair.draw(gl, u, atlas, &root.mul(trs([-0.14, 0.0, 0.64], 0.0, PI + 0.34, 0.0, [0.96, 0.96, 0.96])), pbr_default);
-                // Real CC0 metal_trash_can beside the desk
                 prims.assets.trash_can.draw(gl, u, atlas, &root.mul(trs([0.92, 0.0, 0.14], 0.0, 0.28, 0.0, [0.62, 0.62, 0.62])), pbr_default);
             }
             PropKind::Bookshelf => {
-                // Real CC0 Poly Haven Shelf_01 populated with rows of varied colorful books!
                 gl.disable(glow::CULL_FACE);
                 prims.assets.shelf.draw(gl, u, atlas, &root.mul(Mat4::scale(1.12, 1.02, 1.15)), pbr_default);
                 gl.enable(glow::CULL_FACE);
@@ -1142,63 +1064,73 @@ pub unsafe fn draw_world_prop(
                         draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([bx, y + h * 0.5, 0.02], 0.0, 0.0, if (row + b) % 7 == 0 { 0.14 } else { 0.0 }, [0.068, h, 0.19])), solid(col, 0.78, 0.02));
                     }
                 }
-                // Classic nightstand accent beside alternating bookshelves
-                if (prop_hash & 1) == 0 {
-                    prims.assets.nightstand.draw(gl, u, atlas, &root.mul(trs([0.88, 0.0, 0.06], 0.0, 0.08, 0.0, [0.95, 0.95, 0.95])), pbr_default);
+                match prop_hash.rem_euclid(3) {
+                    0 => prims.assets.nightstand.draw(gl, u, atlas, &root.mul(trs([0.88, 0.0, 0.06], 0.0, 0.08, 0.0, [0.95, 0.95, 0.95])), pbr_default),
+                    1 => prims.assets.dress_mannequin.draw(gl, u, atlas, &root.mul(trs([0.88, 0.0, 0.18], 0.0, -0.45, 0.0, [0.95, 0.95, 0.95])), pbr_default),
+                    _ => prims.assets.creepy_puppet.draw(gl, u, atlas, &root.mul(trs([0.84, 0.0, 0.22], 0.0, 0.35, 0.0, [1.0, 1.0, 1.0])), pbr_default),
                 }
             }
             PropKind::PartyTable => {
-                // Real CC0 Poly Haven wooden_table_02 + striped party tablecloth + suspicious cake + hats + 2 monobloc chairs!
                 prims.assets.wooden_table.draw(gl, u, atlas, &root.mul(Mat4::scale(1.18, 1.0, 1.12)), pbr_default);
                 draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.805, 0.0], 0.0, 0.0, 0.0, [1.38, 0.03, 0.84])), solid([0.96, 0.92, 0.86], 0.82, 0.0));
                 draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.66, 0.41], 0.0, 0.0, 0.0, [1.36, 0.28, 0.02])), solid([0.88, 0.24, 0.28], 0.78, 0.0));
                 draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.66, -0.41], 0.0, 0.0, 0.0, [1.36, 0.28, 0.02])), solid([0.22, 0.66, 0.88], 0.78, 0.0));
-                // Suspicious frosted cake + glowing candles
                 draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([0.0, 0.89, 0.0], 0.0, 0.0, 0.0, [0.34, 0.14, 0.34])), solid([0.94, 0.82, 0.84], 0.68, 0.0));
                 draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([0.0, 0.97, 0.0], 0.0, 0.0, 0.0, [0.36, 0.04, 0.36])), solid([0.78, 0.16, 0.22], 0.42, 0.05));
                 for cx in [-0.07f32, 0.0, 0.07] {
                     draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([cx, 1.03, 0.0], 0.0, 0.0, 0.0, [0.02, 0.09, 0.02])), solid([0.98, 0.94, 0.56], 0.5, 0.0));
                     draw_mesh(gl, u, atlas, &prims.sphere, &root.mul(trs([cx, 1.09, 0.0], 0.0, 0.0, 0.0, [0.025, 0.04, 0.025])), glow_style([1.0, 0.72, 0.24], 3.4));
                 }
-                // Party hats
                 draw_mesh(gl, u, atlas, &prims.cone, &root.mul(trs([-0.42, 0.91, 0.12], 0.0, 0.0, 0.0, [0.16, 0.22, 0.16])), solid([0.96, 0.82, 0.20], 0.65, 0.0));
                 draw_mesh(gl, u, atlas, &prims.cone, &root.mul(trs([0.44, 0.91, -0.10], 0.0, 0.0, 0.0, [0.16, 0.22, 0.16])), solid([0.24, 0.72, 0.92], 0.65, 0.0));
-                // Two real CC0 monobloc chairs facing inward toward table (seat front is +Z)
+                prims.assets.boombox.draw(gl, u, atlas, &root.mul(trs([-0.46, 0.82, -0.12], 0.0, -0.25, 0.0, [0.85, 0.85, 0.85])), pbr_default);
                 prims.assets.monobloc_chair.draw(gl, u, atlas, &root.mul(trs([-0.36, 0.0, -0.78], 0.0, 0.16, 0.0, [0.98, 0.98, 0.98])), pbr_default);
                 prims.assets.monobloc_chair.draw(gl, u, atlas, &root.mul(trs([0.38, 0.0, 0.78], 0.0, PI - 0.18, 0.0, [0.98, 0.98, 0.98])), pbr_default);
+                if (prop_hash & 1) == 0 {
+                    prims.assets.creepy_puppet.draw(gl, u, atlas, &root.mul(trs([0.92, 0.0, -0.44], 0.0, -0.72, 0.0, [0.95, 0.95, 0.95])), pbr_default);
+                }
             }
             PropKind::SupplyCrate => {
-                // Real CC0 wooden_crate_01 (h=0.348 -> 1.35x = 0.470m) + stacked cardboard_box_01 + occasional vintage_flashlight
-                prims.assets.wooden_crate.draw(gl, u, atlas, &root.mul(Mat4::scale(1.35, 1.35, 1.35)), pbr_default);
-                if (prop_hash & 1) == 0 {
-                    // Cardboard box stacked offset on top + flashlight resting beside it
-                    prims.assets.cardboard_box.draw(gl, u, atlas, &root.mul(trs([-0.16, 0.470, 0.02], 0.0, 0.18, 0.0, [1.22, 1.22, 1.22])), pbr_default);
-                    prims.assets.vintage_flashlight.draw(gl, u, atlas, &root.mul(trs([0.34, 0.470, 0.06], 0.0, 0.75, 0.0, [1.25, 1.25, 1.25])), pbr_default);
-                } else {
-                    // Two stacked wooden crates + cardboard box on top
-                    prims.assets.wooden_crate.draw(gl, u, atlas, &root.mul(trs([0.02, 0.470, -0.01], 0.0, 0.12, 0.0, [1.24, 1.24, 1.24])), pbr_default);
-                    prims.assets.cardboard_box.draw(gl, u, atlas, &root.mul(trs([-0.06, 0.901, 0.0], 0.0, -0.22, 0.0, [1.35, 1.35, 1.35])), pbr_default);
+                match prop_hash.rem_euclid(4) {
+                    0 => {
+                        prims.assets.wooden_crate.draw(gl, u, atlas, &root.mul(Mat4::scale(1.35, 1.35, 1.35)), pbr_default);
+                        prims.assets.cardboard_box.draw(gl, u, atlas, &root.mul(trs([-0.16, 0.470, 0.02], 0.0, 0.18, 0.0, [1.22, 1.22, 1.22])), pbr_default);
+                        prims.assets.vintage_flashlight.draw(gl, u, atlas, &root.mul(trs([0.34, 0.470, 0.06], 0.0, 0.75, 0.0, [1.25, 1.25, 1.25])), pbr_default);
+                    }
+                    1 => {
+                        prims.assets.wooden_crate.draw(gl, u, atlas, &root.mul(Mat4::scale(1.35, 1.35, 1.35)), pbr_default);
+                        prims.assets.wooden_crate.draw(gl, u, atlas, &root.mul(trs([0.02, 0.470, -0.01], 0.0, 0.12, 0.0, [1.24, 1.24, 1.24])), pbr_default);
+                        prims.assets.cardboard_box.draw(gl, u, atlas, &root.mul(trs([-0.06, 0.901, 0.0], 0.0, -0.22, 0.0, [1.35, 1.35, 1.35])), pbr_default);
+                    }
+                    2 => {
+                        prims.assets.tool_cart.draw(gl, u, atlas, &root, pbr_default);
+                        prims.assets.megaphone.draw(gl, u, atlas, &root.mul(trs([0.22, 0.94, 0.0], 0.0, 0.65, 0.0, [1.0, 1.0, 1.0])), pbr_default);
+                    }
+                    _ => {
+                        prims.assets.portable_generator.draw(gl, u, atlas, &root, pbr_default);
+                        prims.assets.fire_extinguisher.draw(gl, u, atlas, &root.mul(trs([0.74, 0.0, 0.10], 0.0, 0.35, 0.0, [1.05, 1.05, 1.05])), pbr_default);
+                    }
                 }
             }
             PropKind::MetalCabinet => {
-                if (prop_hash & 1) == 0 {
-                    // Real CC0 industrial steel_frame_shelves_01 populated on middle shelf (y=1.13m) with cardboard_box & plastic_thermos!
-                    gl.disable(glow::CULL_FACE);
-                    prims.assets.steel_shelves.draw(gl, u, atlas, &root, pbr_default);
-                    gl.enable(glow::CULL_FACE);
-                    prims.assets.cardboard_box.draw(gl, u, atlas, &root.mul(trs([-0.22, 1.13, 0.0], 0.0, PI * 0.5 + 0.08, 0.0, [0.95, 0.95, 0.95])), pbr_default);
-                    prims.assets.plastic_thermos.draw(gl, u, atlas, &root.mul(trs([0.28, 1.13, 0.04], 0.0, -0.35, 0.0, [1.18, 1.18, 1.18])), DrawStyle { tint: [0.94, 0.99, 1.0], rough: -1.0, metal: -1.0, ..Default::default() });
-                    prims.assets.cardboard_box.draw(gl, u, atlas, &root.mul(trs([0.16, 0.62, 0.0], 0.0, PI * 0.5 - 0.10, 0.0, [1.05, 1.05, 1.05])), pbr_default);
-                } else {
-                    let body = DrawStyle { mat: MaterialId::PropMetal, tint: [0.36, 0.40, 0.42], rough: 0.48, metal: 0.72, ..Default::default() };
-                    let trim = DrawStyle { mat: MaterialId::PropMetal, tint: [0.22, 0.24, 0.26], rough: 0.36, metal: 0.88, ..Default::default() };
-                    draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.88, 0.0], 0.0, 0.0, 0.0, [0.82, 1.76, 0.50])), body);
-                    for sx in [-0.20f32, 0.20] {
-                        draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([sx, 0.88, -0.255], 0.0, 0.0, 0.0, [0.36, 1.56, 0.03])), body);
-                        draw_mesh(gl, u, atlas, &prims.capsule, &root.mul(trs([sx * 0.45, 0.94, -0.285], 0.0, 0.0, 0.0, [0.024, 0.16, 0.024])), trim);
+                match prop_hash.rem_euclid(3) {
+                    0 => {
+                        gl.disable(glow::CULL_FACE);
+                        prims.assets.steel_shelves.draw(gl, u, atlas, &root, pbr_default);
+                        gl.enable(glow::CULL_FACE);
+                        prims.assets.cardboard_box.draw(gl, u, atlas, &root.mul(trs([-0.22, 1.13, 0.0], 0.0, PI * 0.5 + 0.08, 0.0, [0.95, 0.95, 0.95])), pbr_default);
+                        prims.assets.plastic_thermos.draw(gl, u, atlas, &root.mul(trs([0.28, 1.13, 0.04], 0.0, -0.35, 0.0, [1.18, 1.18, 1.18])), DrawStyle { tint: [0.94, 0.99, 1.0], rough: -1.0, metal: -1.0, ..Default::default() });
+                        prims.assets.cardboard_box.draw(gl, u, atlas, &root.mul(trs([0.16, 0.62, 0.0], 0.0, PI * 0.5 - 0.10, 0.0, [1.05, 1.05, 1.05])), pbr_default);
                     }
-                    for ly in [1.46f32, 1.53, 1.60] {
-                        draw_mesh(gl, u, atlas, &prims.cube, &root.mul(trs([0.0, ly, -0.275], 0.2, 0.0, 0.0, [0.58, 0.025, 0.02])), trim);
+                    1 => {
+                        gl.disable(glow::CULL_FACE);
+                        prims.assets.worn_metal_rack.draw(gl, u, atlas, &root, pbr_default);
+                        gl.enable(glow::CULL_FACE);
+                        prims.assets.wooden_crate.draw(gl, u, atlas, &root.mul(trs([0.0, 0.0, 0.0], 0.0, 0.08, 0.0, [0.92, 0.92, 0.92])), pbr_default);
+                    }
+                    _ => {
+                        prims.assets.tool_cart.draw(gl, u, atlas, &root, pbr_default);
+                        prims.assets.fire_extinguisher.draw(gl, u, atlas, &root.mul(trs([0.78, 0.0, 0.08], 0.0, 0.30, 0.0, [1.05, 1.05, 1.05])), pbr_default);
                     }
                 }
             }
@@ -1210,18 +1142,26 @@ pub unsafe fn draw_world_prop(
                 for fx in [-1.1f32, 0.0, 1.1] {
                     draw_mesh(gl, u, atlas, &prims.torus, &p_root.mul(trs([fx, 0.0, 0.0], 0.0, 0.0, PI * 0.5, [0.30, 0.26, 0.30])), pipe_st);
                 }
-                // Red gate valve wheel
                 draw_mesh(gl, u, atlas, &prims.torus, &p_root.mul(trs([0.45, -0.20, 0.0], 0.0, 0.0, 0.0, [0.24, 0.20, 0.24])), solid([0.78, 0.16, 0.12], 0.42, 0.35));
+                if (prop_hash & 1) == 0 {
+                    gl.disable(glow::CULL_FACE);
+                    prims.assets.industrial_lamp.draw(gl, u, atlas, &p_root.mul(trs([-0.65, -0.68, 0.0], 0.0, 0.0, 0.0, [1.0, 1.0, 1.0])), pbr_default);
+                    gl.enable(glow::CULL_FACE);
+                }
             }
             PropKind::HazardSign => {
-                let steel = solid([0.28, 0.30, 0.32], 0.45, 0.80);
-                for sx in [-0.30f32, 0.30] {
-                    draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([sx, 0.65, 0.0], 0.0, 0.0, 0.0, [0.055, 1.30, 0.055])), steel);
-                    draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([sx, 0.04, 0.0], 0.0, 0.0, 0.0, [0.18, 0.08, 0.36])), steel);
+                if (prop_hash & 1) == 0 {
+                    prims.assets.road_barrier.draw(gl, u, atlas, &root, pbr_default);
+                    prims.assets.megaphone.draw(gl, u, atlas, &root.mul(trs([-0.42, 0.90, 0.0], 0.0, 0.45, 0.0, [1.05, 1.05, 1.05])), pbr_default);
+                } else {
+                    let steel = solid([0.28, 0.30, 0.32], 0.45, 0.80);
+                    for sx in [-0.30f32, 0.30] {
+                        draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([sx, 0.65, 0.0], 0.0, 0.0, 0.0, [0.055, 1.30, 0.055])), steel);
+                        draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([sx, 0.04, 0.0], 0.0, 0.0, 0.0, [0.18, 0.08, 0.36])), steel);
+                    }
+                    draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 1.16, 0.0], 0.0, 0.0, 0.0, [0.82, 0.48, 0.06])), DrawStyle { mat: MaterialId::HazardStripe, rough: 0.45, metal: 0.15, ..Default::default() });
                 }
-                draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 1.16, 0.0], 0.0, 0.0, 0.0, [0.82, 0.48, 0.06])), DrawStyle { mat: MaterialId::HazardStripe, rough: 0.45, metal: 0.15, ..Default::default() });
-                // Vivid red CC0 fire extinguisher beside the hazard barricade
-                prims.assets.fire_extinguisher.draw(gl, u, atlas, &root.mul(trs([0.64, 0.0, 0.06], 0.0, 0.38, 0.0, [1.15, 1.15, 1.15])), pbr_default);
+                prims.assets.fire_extinguisher.draw(gl, u, atlas, &root.mul(trs([0.96, 0.0, 0.06], 0.0, 0.38, 0.0, [1.15, 1.15, 1.15])), pbr_default);
             }
             PropKind::FloorPuddle => {
                 gl.enable(glow::BLEND);
@@ -1242,14 +1182,35 @@ pub unsafe fn draw_world_prop(
                 });
             }
             PropKind::WallVent => {
-                let metal = solid([0.42, 0.44, 0.46], 0.45, 0.78);
-                draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 1.65, 0.0], 0.0, 0.0, 0.0, [0.78, 0.48, 0.08])), metal);
-                for i in 0..5 {
-                    let ly = 1.48 + i as f32 * 0.085;
-                    draw_mesh(gl, u, atlas, &prims.cube, &root.mul(trs([0.0, ly, -0.045], 0.35, 0.0, 0.0, [0.68, 0.025, 0.04])), solid([0.14, 0.16, 0.18], 0.55, 0.65));
-                }
-                if (prop_hash & 1) == 0 {
-                    draw_security_camera_with_led(gl, u, atlas, prims, &root.mul(Mat4::translation(0.58, 2.08, -0.10)), time_sec, prop.x, pbr_default);
+                match prop_hash.rem_euclid(5) {
+                    0 => {
+                        let metal = solid([0.42, 0.44, 0.46], 0.45, 0.78);
+                        draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 1.65, 0.0], 0.0, 0.0, 0.0, [0.78, 0.48, 0.08])), metal);
+                        for i in 0..5 {
+                            let ly = 1.48 + i as f32 * 0.085;
+                            draw_mesh(gl, u, atlas, &prims.cube, &root.mul(trs([0.0, ly, -0.045], 0.35, 0.0, 0.0, [0.68, 0.025, 0.04])), solid([0.14, 0.16, 0.18], 0.55, 0.65));
+                        }
+                        draw_security_camera_with_led(gl, u, atlas, prims, &root.mul(Mat4::translation(0.58, 2.08, -0.10)), time_sec, prop.x, pbr_default);
+                    }
+                    1 => {
+                        gl.disable(glow::CULL_FACE);
+                        prims.assets.payphone.draw(gl, u, atlas, &root.mul(trs([0.0, 0.0, 0.0], 0.0, PI, 0.0, [1.0, 1.0, 1.0])), pbr_default);
+                        gl.enable(glow::CULL_FACE);
+                    }
+                    2 => {
+                        prims.assets.wall_clock.draw(gl, u, atlas, &root.mul(trs([0.0, 1.72, -0.05], 0.0, PI, 0.0, [1.15, 1.15, 1.15])), pbr_default);
+                        prims.assets.power_box.draw(gl, u, atlas, &root.mul(trs([0.0, 0.68, 0.0], 0.0, PI, 0.0, [0.95, 0.95, 0.95])), pbr_default);
+                    }
+                    3 => {
+                        gl.disable(glow::CULL_FACE);
+                        prims.assets.barricaded_door.draw(gl, u, atlas, &root.mul(trs([0.0, 0.0, 0.0], 0.0, PI, 0.0, [1.0, 1.0, 1.0])), pbr_default);
+                        gl.enable(glow::CULL_FACE);
+                    }
+                    _ => {
+                        gl.disable(glow::CULL_FACE);
+                        prims.assets.roller_shutter_door.draw(gl, u, atlas, &root.mul(trs([0.0, 0.0, 0.0], 0.0, PI, 0.0, [1.0, 1.0, 1.0])), pbr_default);
+                        gl.enable(glow::CULL_FACE);
+                    }
                 }
             }
             PropKind::SchoolLocker => {
@@ -1263,11 +1224,15 @@ pub unsafe fn draw_world_prop(
                     }
                     draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([sx + 0.12, 1.05, -0.26], PI * 0.5, 0.0, 0.0, [0.06, 0.03, 0.06])), solid([0.82, 0.84, 0.86], 0.22, 0.92));
                     draw_mesh(gl, u, atlas, &prims.cube, &root.mul(trs([sx, 1.48, -0.252], 0.0, 0.0, 0.0, [0.10, 0.05, 0.015])), solid([0.85, 0.84, 0.78], 0.35, 0.5));
-                    // Rear structural seam & top vents for open-corridor views
                     draw_mesh(gl, u, atlas, &prims.cube, &root.mul(trs([sx, 0.98, 0.232], 0.0, 0.0, 0.0, [0.36, 1.78, 0.016])), dark);
                 }
-                // Nearby CC0 school_chair & metal_trash_can
-                prims.assets.school_chair.draw(gl, u, atlas, &root.mul(trs([0.82, 0.0, -0.44], 0.0, 0.45, 0.0, [0.95, 0.95, 0.95])), pbr_default);
+                if (prop_hash & 1) == 0 {
+                    prims.assets.school_chair.draw(gl, u, atlas, &root.mul(trs([0.82, 0.0, -0.44], 0.0, 0.45, 0.0, [0.95, 0.95, 0.95])), pbr_default);
+                } else {
+                    gl.disable(glow::CULL_FACE);
+                    prims.assets.wheelchair.draw(gl, u, atlas, &root.mul(trs([1.08, 0.0, -0.42], 0.0, -0.58, 0.0, [1.0, 1.0, 1.0])), pbr_default);
+                    gl.enable(glow::CULL_FACE);
+                }
                 prims.assets.trash_can.draw(gl, u, atlas, &root.mul(trs([-0.78, 0.0, -0.32], 0.0, -0.25, 0.0, [0.60, 0.60, 0.60])), pbr_default);
             }
             PropKind::StreetLamp => {
@@ -1292,11 +1257,8 @@ pub unsafe fn draw_world_prop(
             PropKind::ArcadeCabinet => {
                 let accent = if ((prop.x + prop.z) as i32).abs() % 2 == 0 { [1.0, 0.18, 0.62] } else { [0.14, 0.96, 1.0] };
                 draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.92, 0.0], 0.0, 0.0, 0.0, [0.76, 1.84, 0.68])), solid([0.10, 0.09, 0.16], 0.42, 0.25));
-                // Glowing neon marquee header
                 draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 1.72, -0.35], 0.0, 0.0, 0.0, [0.70, 0.22, 0.06])), glow_style(accent, 2.6));
-                // Angled glowing CRT play screen
                 draw_mesh(gl, u, atlas, &prims.quad, &root.mul(trs([0.0, 1.24, -0.32], -0.22, PI, 0.0, [0.56, 0.44, 1.0])), glow_style([0.22, 0.92, 0.88], 1.8));
-                // Control deck + joystick + glowing buttons
                 draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.92, -0.44], 0.12, 0.0, 0.0, [0.72, 0.10, 0.28])), solid([0.18, 0.16, 0.26], 0.40, 0.20));
                 draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([-0.18, 1.00, -0.45], 0.0, 0.0, 0.0, [0.02, 0.09, 0.02])), solid([0.75, 0.78, 0.82], 0.2, 0.9));
                 draw_mesh(gl, u, atlas, &prims.sphere, &root.mul(trs([-0.18, 1.06, -0.45], 0.0, 0.0, 0.0, [0.065, 0.065, 0.065])), glow_style([1.0, 0.20, 0.28], 1.4));
@@ -1305,22 +1267,16 @@ pub unsafe fn draw_world_prop(
                 }
             }
             PropKind::HospitalGurney => {
-                let chrome = solid([0.74, 0.78, 0.80], 0.24, 0.90);
-                // 4 caster wheels + tubular legs + frame + mattress + tipped crimson sheet
-                for (lx, lz) in [(-0.34f32, -0.82f32), (0.34, -0.82), (-0.34, 0.82), (0.34, 0.82)] {
-                    draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([lx, 0.08, lz], 0.0, 0.0, PI * 0.5, [0.16, 0.06, 0.16])), solid([0.12, 0.12, 0.14], 0.75, 0.1));
-                    draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([lx, 0.44, lz], 0.0, 0.0, 0.0, [0.048, 0.68, 0.048])), chrome);
-                }
-                draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.76, 0.0], 0.0, 0.0, 0.0, [0.80, 0.08, 1.88])), chrome);
-                draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.86, 0.0], 0.0, 0.0, 0.0, [0.76, 0.14, 1.82])), solid([0.86, 0.85, 0.82], 0.82, 0.0));
-                draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.08, 0.90, 0.18], 0.0, 0.18, 0.14, [0.84, 0.10, 1.24])), solid([0.62, 0.16, 0.18], 0.88, 0.0));
-                // Side guard rails
-                for sx in [-0.41f32, 0.41] {
-                    draw_mesh(gl, u, atlas, &prims.capsule, &root.mul(trs([sx, 1.02, 0.0], PI * 0.5, 0.0, 0.0, [0.036, 1.25, 0.036])), chrome);
-                }
+                // Real CC0 Grab3D Hospital_Gurney.bmesh (long axis X -> rotate PI/2 to align Z) + alternating Wheelchair_One.bmesh
+                gl.disable(glow::CULL_FACE);
                 if (prop_hash & 1) == 0 {
-                    prims.assets.fire_extinguisher.draw(gl, u, atlas, &root.mul(trs([0.72, 0.0, -0.58], 0.0, -0.45, 0.0, [1.10, 1.10, 1.10])), pbr_default);
+                    prims.assets.hospital_gurney.draw(gl, u, atlas, &root.mul(Mat4::rotate_y(PI * 0.5)), pbr_default);
+                    prims.assets.fire_extinguisher.draw(gl, u, atlas, &root.mul(trs([0.76, 0.0, -0.58], 0.0, -0.45, 0.0, [1.10, 1.10, 1.10])), pbr_default);
+                } else {
+                    prims.assets.wheelchair.draw(gl, u, atlas, &root.mul(Mat4::rotate_y(0.28)), pbr_default);
+                    prims.assets.old_camcorder.draw(gl, u, atlas, &root.mul(trs([0.62, 0.0, 0.22], 0.0, -0.6, 0.0, [1.15, 1.15, 1.15])), pbr_default);
                 }
+                gl.enable(glow::CULL_FACE);
             }
             PropKind::PartyBalloon => {
                 let cols = [[0.94, 0.16, 0.22], [0.98, 0.80, 0.14], [0.16, 0.78, 0.96]];
@@ -1785,20 +1741,36 @@ pub unsafe fn draw_pickup(
                         ..Default::default()
                     },
                 );
-                // Real CC0 Poly Haven cassette_player resting right next to the field report (scaled 2.1x)
-                let tape_m = trs([p.x + 0.30, floor_y, p.z + 0.06], 0.0, yaw - 0.45, 0.0, [2.1, 2.1, 2.1]);
-                prims.assets.cassette_player.draw(
-                    gl,
-                    u,
-                    atlas,
-                    &tape_m,
-                    DrawStyle {
-                        tint: [1.0, 1.0, 1.0],
-                        rough: -1.0,
-                        metal: -1.0,
-                        ..Default::default()
-                    },
-                );
+                // Alternate real CC0 Grab3D Old_Camcorder and Poly Haven Cassette_Player beside the field report
+                if p.id % 2 == 0 {
+                    let cam_m = trs([p.x + 0.30, floor_y, p.z + 0.08], 0.0, yaw - 0.55, 0.0, [1.15, 1.15, 1.15]);
+                    prims.assets.old_camcorder.draw(
+                        gl,
+                        u,
+                        atlas,
+                        &cam_m,
+                        DrawStyle {
+                            tint: [1.0, 1.0, 1.0],
+                            rough: -1.0,
+                            metal: -1.0,
+                            ..Default::default()
+                        },
+                    );
+                } else {
+                    let tape_m = trs([p.x + 0.30, floor_y, p.z + 0.06], 0.0, yaw - 0.45, 0.0, [2.1, 2.1, 2.1]);
+                    prims.assets.cassette_player.draw(
+                        gl,
+                        u,
+                        atlas,
+                        &tape_m,
+                        DrawStyle {
+                            tint: [1.0, 1.0, 1.0],
+                            rough: -1.0,
+                            metal: -1.0,
+                            ..Default::default()
+                        },
+                    );
+                }
             }
             vols.push(VolItem {
                 model: trs([p.x, floor_y + 0.18, p.z], 0.0, 0.0, 0.0, [0.56, 0.34, 0.56]),
@@ -1857,13 +1829,16 @@ pub unsafe fn draw_fuse_box(
     unsafe {
         draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.04, 0.0], 0.0, 0.0, 0.0, [0.58, 0.08, 0.44])), DrawStyle { mat: MaterialId::PropMetal, tint: [0.22, 0.24, 0.25], rough: 0.52, metal: 0.78, ..Default::default() });
         draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 0.62, 0.0], 0.0, 0.0, 0.0, [0.16, 1.12, 0.14])), DrawStyle { mat: MaterialId::PropMetal, tint: [0.28, 0.30, 0.32], rough: 0.48, metal: 0.80, ..Default::default() });
-        draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 1.28, 0.0], 0.0, 0.0, 0.0, [0.56, 0.74, 0.30])), DrawStyle { mat: MaterialId::PropMetal, tint: [0.36, 0.39, 0.38], rough: 0.44, metal: 0.75, ..Default::default() });
-        draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 1.62, -0.155], 0.0, 0.0, 0.0, [0.54, 0.11, 0.03])), DrawStyle { mat: MaterialId::HazardStripe, tint: [1.0, 1.0, 1.0], rough: 0.55, metal: 0.1, ..Default::default() });
+        // Real CC0 Poly Haven Power_Box_One.bmesh rotated PI so the open breaker panel faces -Z (player!)
+        gl.disable(glow::CULL_FACE);
+        prims.assets.power_box.draw(gl, u, atlas, &root.mul(trs([0.12, 0.88, -0.04], 0.0, PI, 0.0, [0.90, 0.94, 0.78])), pbr_default);
+        gl.enable(glow::CULL_FACE);
+        draw_mesh(gl, u, atlas, &prims.rounded_box, &root.mul(trs([0.0, 1.69, -0.16], 0.0, 0.0, 0.0, [0.46, 0.09, 0.05])), DrawStyle { mat: MaterialId::HazardStripe, tint: [1.0, 1.0, 1.0], rough: 0.55, metal: 0.1, ..Default::default() });
         let lever_rx = if f.activated { -0.55 } else { 0.65 };
-        draw_mesh(gl, u, atlas, &prims.capsule, &root.mul(trs([0.14, 1.28, -0.19], lever_rx, 0.0, 0.0, [0.06, 0.32, 0.06])), DrawStyle { mat: MaterialId::RustPipe, tint: [0.95, 0.72, 0.28], rough: 0.26, metal: 0.90, ..Default::default() });
+        draw_mesh(gl, u, atlas, &prims.capsule, &root.mul(trs([-0.24, 1.28, -0.04], lever_rx, 0.0, 0.0, [0.06, 0.34, 0.06])), DrawStyle { mat: MaterialId::RustPipe, tint: [0.95, 0.72, 0.28], rough: 0.26, metal: 0.90, ..Default::default() });
         let led_style = glow_style(led_col, 2.3 * pulse);
-        draw_mesh(gl, u, atlas, &prims.sphere, &root.mul(trs([-0.12, 1.38, -0.165], 0.0, 0.0, 0.0, [0.11, 0.11, 0.06])), led_style);
-        draw_mesh(gl, u, atlas, &prims.lathe_lamp, &root.mul(trs([0.0, 1.66, 0.0], 0.0, 0.0, 0.0, [0.16, 0.22, 0.16])), led_style);
+        draw_mesh(gl, u, atlas, &prims.sphere, &root.mul(trs([-0.14, 1.56, -0.18], 0.0, 0.0, 0.0, [0.09, 0.09, 0.05])), led_style);
+        draw_mesh(gl, u, atlas, &prims.lathe_lamp, &root.mul(trs([0.0, 1.72, 0.0], 0.0, 0.0, 0.0, [0.16, 0.22, 0.16])), led_style);
         // Slim steel conduit mount + CC0 security_camera overlooking the fuse panel corridor
         draw_mesh(gl, u, atlas, &prims.cylinder, &root.mul(trs([0.22, 1.92, 0.08], 0.0, 0.0, 0.0, [0.04, 0.56, 0.04])), DrawStyle { mat: MaterialId::PropMetal, tint: [0.24, 0.26, 0.28], rough: 0.45, metal: 0.82, ..Default::default() });
         draw_security_camera_with_led(gl, u, atlas, prims, &root.mul(Mat4::translation(0.22, 2.08, -0.02)), time_sec, f.x + f.z, pbr_default);
@@ -1936,6 +1911,26 @@ pub unsafe fn draw_exit_gate(
             g.x + g.z,
             pbr_default,
         );
+        // Emergency PA megaphone horn mirrored on upper-left lintel
+        gl.disable(glow::CULL_FACE);
+        prims.assets.megaphone.draw(
+            gl,
+            u,
+            atlas,
+            &root.mul(trs([-1.14, 2.94, -0.34], 0.22, 0.24, 0.0, [1.22, 1.22, 1.22])),
+            pbr_default,
+        );
+        if !g.open {
+            // Quarantine concrete barrier positioned off to the left while exit remains locked
+            prims.assets.road_barrier.draw(
+                gl,
+                u,
+                atlas,
+                &root.mul(trs([-2.02, 0.0, -0.68], 0.0, 0.28, 0.0, [0.95, 0.95, 0.95])),
+                pbr_default,
+            );
+        }
+        gl.enable(glow::CULL_FACE);
     }
     if g.open {
         vols.push(VolItem {

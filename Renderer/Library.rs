@@ -1098,6 +1098,202 @@ impl Renderer {
         }
     }
 
+    /// Renders a brightly lit neutral gallery showcase of Phase 2 CC0 assets (`mode=0`: 3 sculpted
+    /// horror entities via their live draw functions; `mode=1`: all 18 new CC0 props arranged in 2 rows).
+    pub fn render_showcase(&mut self, mode: u32) {
+        let gl = &self.gl;
+        let eye = if mode == 0 {
+            Vec3::new(0.0, 1.55, 5.25)
+        } else {
+            Vec3::new(0.0, 2.55, 8.20)
+        };
+        let target = if mode == 0 {
+            Vec3::new(0.0, 1.25, 0.0)
+        } else {
+            Vec3::new(0.0, 0.90, -0.45)
+        };
+        let fwd = target.sub(eye).normalize();
+        let right = fwd.cross(Vec3::new(0.0, 1.0, 0.0)).normalize();
+        let up = right.cross(fwd).normalize();
+        let view = Mat4::look_at(eye, target, up);
+        let aspect = (self.width as f32 / self.height.max(1) as f32).max(0.5);
+        let proj = Mat4::perspective(52.0f32.to_radians(), aspect, 0.1, 60.0);
+        let view_proj = proj.mul(view);
+        let su = &self.scene_u;
+        let pbr = entities::DrawStyle {
+            mat: MaterialId::SolidWhite,
+            tint: [1.0, 1.0, 1.0],
+            rough: -1.0,
+            metal: -1.0,
+            ..Default::default()
+        };
+        unsafe {
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            gl.viewport(0, 0, self.width, self.height);
+            gl.clear_color(0.18, 0.20, 0.24, 1.0);
+            gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
+            gl.enable(glow::DEPTH_TEST);
+            gl.depth_mask(true);
+            gl.disable(glow::BLEND);
+            gl.enable(glow::CULL_FACE);
+            gl.cull_face(glow::BACK);
+            gl.front_face(glow::CCW);
+
+            gl.use_program(Some(self.scene_prog));
+            gl.uniform_matrix_4_f32_slice(su.view_proj.as_ref(), false, &view_proj.0);
+            gl.uniform_3_f32(su.cam_pos.as_ref(), eye.x, eye.y, eye.z);
+            gl.uniform_1_f32(su.time.as_ref(), 0.0);
+            gl.uniform_3_f32(su.fog_color.as_ref(), 0.28, 0.30, 0.34);
+            gl.uniform_1_f32(su.fog_density.as_ref(), 0.008);
+            gl.uniform_3_f32(su.ambient_color.as_ref(), 0.65, 0.68, 0.72);
+            gl.uniform_3_f32(su.sky_tint.as_ref(), 0.45, 0.48, 0.54);
+            gl.uniform_3_f32(su.flash_pos.as_ref(), eye.x, eye.y + 0.5, eye.z);
+            gl.uniform_3_f32(su.flash_dir.as_ref(), fwd.x, fwd.y, fwd.z);
+            gl.uniform_3_f32(su.flash_color.as_ref(), 1.0, 0.97, 0.92);
+            gl.uniform_1_f32(su.flash_intensity.as_ref(), 2.40);
+            gl.uniform_1_f32(su.apply_tonemap.as_ref(), 1.0);
+            gl.uniform_1_f32(su.exposure.as_ref(), 1.65);
+            gl.uniform_4_f32(su.tint_override.as_ref(), 0.0, 0.0, 0.0, 0.0);
+            gl.uniform_1_f32(su.parallax_strength.as_ref(), 0.0);
+            gl.uniform_1_f32(su.is_outdoor.as_ref(), 0.0);
+
+            let lights = [
+                ([-3.8f32, 4.4f32, 4.6f32, 22.0f32], [1.45f32, 1.40f32, 1.32f32, 0.05f32]),
+                ([3.8, 4.4, 4.6, 22.0], [1.20, 1.32, 1.48, 0.05]),
+                ([0.0, 5.2, -1.5, 22.0], [1.35, 1.35, 1.35, 0.15]),
+            ];
+            gl.uniform_1_i32(su.num_lights.as_ref(), lights.len() as i32);
+            for (i, (lp, lc)) in lights.iter().enumerate() {
+                gl.uniform_4_f32(su.light_pos[i].as_ref(), lp[0], lp[1], lp[2], lp[3]);
+                gl.uniform_4_f32(su.light_color[i].as_ref(), lc[0], lc[1], lc[2], lc[3]);
+            }
+            gl.uniform_1_i32(su.num_flares.as_ref(), 0);
+
+            // Studio gallery floor & subtle backdrop
+            let floor_m = Mat4::translation(0.0, -0.05, 0.0).mul(Mat4::scale(24.0, 0.1, 18.0));
+            entities::draw_mesh(
+                gl,
+                su,
+                &self.textures,
+                &self.prims.cube,
+                &floor_m,
+                entities::DrawStyle {
+                    mat: MaterialId::L1Concrete,
+                    tint: [0.58, 0.60, 0.62],
+                    rough: 0.72,
+                    metal: 0.04,
+                    ..Default::default()
+                },
+            );
+            let wall_m = Mat4::translation(0.0, 4.5, -5.0).mul(Mat4::scale(24.0, 9.0, 0.2));
+            entities::draw_mesh(
+                gl,
+                su,
+                &self.textures,
+                &self.prims.cube,
+                &wall_m,
+                entities::DrawStyle {
+                    mat: MaterialId::L0Wallpaper,
+                    tint: [0.54, 0.56, 0.60],
+                    rough: 0.85,
+                    metal: 0.0,
+                    ..Default::default()
+                },
+            );
+
+            if mode == 0 {
+                let mut vols = Vec::new();
+                let entities_list = [
+                    EntityState {
+                        id: 1,
+                        kind: EntityKind::Bacteria,
+                        x: -2.05,
+                        y: 0.0,
+                        z: 0.0,
+                        yaw: std::f32::consts::PI, // Face +Z camera (-Z front rotated 180 deg)
+                        state: backrooms_core::proto::EntityAiState::Stalk,
+                        twitch: 0.0,
+                        target_player: None,
+                    },
+                    EntityState {
+                        id: 2,
+                        kind: EntityKind::SkinStealer,
+                        x: 0.10,
+                        y: 0.0,
+                        z: 0.0,
+                        yaw: std::f32::consts::PI,
+                        state: backrooms_core::proto::EntityAiState::Stalk,
+                        twitch: 0.0,
+                        target_player: None,
+                    },
+                    EntityState {
+                        id: 3,
+                        kind: EntityKind::Hound,
+                        x: 2.15,
+                        y: 0.0,
+                        z: 0.35,
+                        yaw: std::f32::consts::PI - 0.55,
+                        state: backrooms_core::proto::EntityAiState::Stalk,
+                        twitch: 0.0,
+                        target_player: None,
+                    },
+                ];
+                for e in &entities_list {
+                    draw_entity(
+                        gl,
+                        su,
+                        &self.textures,
+                        &self.prims,
+                        e,
+                        [eye.x, eye.y, eye.z],
+                        0.0,
+                        0.0,
+                        &mut vols,
+                    );
+                }
+            } else {
+                gl.disable(glow::CULL_FACE);
+                let back_row: [(&glb::GpuPropMesh, f32, f32, f32, f32); 8] = [
+                    (&self.prims.assets.barricaded_door, -5.6, -2.5, 0.0, 0.96),
+                    (&self.prims.assets.roller_shutter_door, -4.1, -2.5, 0.0, 0.94),
+                    (&self.prims.assets.worn_metal_rack, -2.6, -2.5, 0.0, 0.96),
+                    (&self.prims.assets.dress_mannequin, -1.1, -2.4, 0.0, 1.0),
+                    (&self.prims.assets.payphone, 0.25, -2.4, 0.0, 1.0),
+                    (&self.prims.assets.road_barrier, 1.95, -2.4, 0.0, 1.0),
+                    (&self.prims.assets.hospital_gurney, 3.85, -2.2, 0.30, 1.0),
+                    (&self.prims.assets.wheelchair, 5.45, -2.1, -0.35, 1.0),
+                ];
+                for (mesh, x, z, ry, sc) in back_row {
+                    let m = Mat4::translation(x, 0.0, z)
+                        .mul(Mat4::rotate_y(ry))
+                        .mul(Mat4::scale(sc, sc, sc));
+                    mesh.draw(gl, su, &self.textures, &m, pbr);
+                }
+                let front_row: [(&glb::GpuPropMesh, f32, f32, f32, f32); 10] = [
+                    (&self.prims.assets.tool_cart, -5.1, 0.65, 0.15, 1.0),
+                    (&self.prims.assets.portable_generator, -3.55, 0.70, -0.25, 1.05),
+                    (&self.prims.assets.power_box, -2.15, 0.75, 0.0, 1.0),
+                    (&self.prims.assets.industrial_lamp, -0.95, 0.80, 0.0, 1.15),
+                    (&self.prims.assets.wall_clock, 0.0, 1.15, 0.0, 1.45),
+                    (&self.prims.assets.boombox, 0.95, 0.85, 0.0, 1.55),
+                    (&self.prims.assets.creepy_puppet, 2.05, 0.72, -0.20, 1.08),
+                    (&self.prims.assets.old_camcorder, 3.10, 0.95, 0.45, 2.1),
+                    (&self.prims.assets.porcelain_mask, 4.00, 1.05, 0.0, 2.1),
+                    (&self.prims.assets.megaphone, 4.95, 0.95, -0.45, 2.0),
+                ];
+                for (mesh, x, z, ry, sc) in front_row {
+                    let m = Mat4::translation(x, 0.0, z)
+                        .mul(Mat4::rotate_y(ry))
+                        .mul(Mat4::scale(sc, sc, sc));
+                    mesh.draw(gl, su, &self.textures, &m, pbr);
+                }
+                gl.enable(glow::CULL_FACE);
+            }
+            self.textures.bind(gl, MaterialId::SolidWhite);
+            gl.bind_vertex_array(None);
+        }
+    }
+
     /// Reads the rendered frame as top-down RGBA8 bytes (flipped vertically from OpenGL bottom-up origin).
     pub fn read_pixels_rgba(&self) -> Vec<u8> {
         let row_bytes = (self.width * 4) as usize;

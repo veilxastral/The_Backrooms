@@ -180,8 +180,8 @@ impl GpuPropMesh {
     }
 }
 
-/// Curated bank of all 17 verified Poly Haven CC0 1.0 hero prop meshes embedded via `include_bytes!`.
-/// Total size: ~2.42 MiB (2,482.4 KiB) raw.
+/// Curated bank of all 38 verified CC0 1.0 hero prop & sculpted entity meshes embedded via `include_bytes!`.
+/// 29 Poly Haven photogrammetry props + 6 Grab3D horror props + 3 decimated sculpted horror entities (~4.82 MiB raw).
 pub struct PropAssetBank {
     pub wet_floor_sign: GpuPropMesh,
     pub television: GpuPropMesh,
@@ -200,6 +200,30 @@ pub struct PropAssetBank {
     pub cassette_player: GpuPropMesh,
     pub vintage_flashlight: GpuPropMesh,
     pub plastic_thermos: GpuPropMesh,
+    // Phase 2 — 12 Poly Haven CC0 1.0 photogrammetry props
+    pub wheelchair: GpuPropMesh,
+    pub power_box: GpuPropMesh,
+    pub payphone: GpuPropMesh,
+    pub boombox: GpuPropMesh,
+    pub portable_generator: GpuPropMesh,
+    pub roller_shutter_door: GpuPropMesh,
+    pub worn_metal_rack: GpuPropMesh,
+    pub industrial_lamp: GpuPropMesh,
+    pub wall_clock: GpuPropMesh,
+    pub road_barrier: GpuPropMesh,
+    pub tool_cart: GpuPropMesh,
+    pub megaphone: GpuPropMesh,
+    // Phase 2 — 6 Grab3D CC0 1.0 horror props
+    pub hospital_gurney: GpuPropMesh,
+    pub barricaded_door: GpuPropMesh,
+    pub dress_mannequin: GpuPropMesh,
+    pub old_camcorder: GpuPropMesh,
+    pub porcelain_mask: GpuPropMesh,
+    pub creepy_puppet: GpuPropMesh,
+    // Phase 2 — 3 decimated Grab3D CC0 1.0 sculpted horror entities
+    pub backrooms_entity: GpuPropMesh,
+    pub horror_monster: GpuPropMesh,
+    pub dire_wolf: GpuPropMesh,
 }
 
 static WET_FLOOR_SIGN_BMESH: &[u8] = include_bytes!("Assets/Wet_Floor_Sign.bmesh");
@@ -223,6 +247,30 @@ static CASSETTE_PLAYER_BMESH: &[u8] = include_bytes!("Assets/Cassette_Player.bme
 static VINTAGE_FLASHLIGHT_BMESH: &[u8] = include_bytes!("Assets/Vintage_Flashlight.bmesh");
 static PLASTIC_THERMOS_BMESH: &[u8] = include_bytes!("Assets/Plastic_Thermos.bmesh");
 
+static WHEELCHAIR_ONE_BMESH: &[u8] = include_bytes!("Assets/Wheelchair_One.bmesh");
+static POWER_BOX_ONE_BMESH: &[u8] = include_bytes!("Assets/Power_Box_One.bmesh");
+static PAYPHONE_ONE_BMESH: &[u8] = include_bytes!("Assets/Payphone_One.bmesh");
+static BOOMBOX_ONE_BMESH: &[u8] = include_bytes!("Assets/Boombox_One.bmesh");
+static PORTABLE_GENERATOR_BMESH: &[u8] = include_bytes!("Assets/Portable_Generator.bmesh");
+static ROLLER_SHUTTER_DOOR_BMESH: &[u8] = include_bytes!("Assets/Roller_Shutter_Door.bmesh");
+static WORN_METAL_RACK_BMESH: &[u8] = include_bytes!("Assets/Worn_Metal_Rack.bmesh");
+static INDUSTRIAL_LAMP_BMESH: &[u8] = include_bytes!("Assets/Industrial_Lamp.bmesh");
+static WALL_CLOCK_BMESH: &[u8] = include_bytes!("Assets/Wall_Clock.bmesh");
+static ROAD_BARRIER_BMESH: &[u8] = include_bytes!("Assets/Road_Barrier.bmesh");
+static TOOL_CART_BMESH: &[u8] = include_bytes!("Assets/Tool_Cart.bmesh");
+static MEGAPHONE_ONE_BMESH: &[u8] = include_bytes!("Assets/Megaphone_One.bmesh");
+
+static HOSPITAL_GURNEY_BMESH: &[u8] = include_bytes!("Assets/Hospital_Gurney.bmesh");
+static BARRICADED_DOOR_BMESH: &[u8] = include_bytes!("Assets/Barricaded_Door.bmesh");
+static DRESS_MANNEQUIN_BMESH: &[u8] = include_bytes!("Assets/Dress_Mannequin.bmesh");
+static OLD_CAMCORDER_BMESH: &[u8] = include_bytes!("Assets/Old_Camcorder.bmesh");
+static PORCELAIN_MASK_BMESH: &[u8] = include_bytes!("Assets/Porcelain_Mask.bmesh");
+static CREEPY_PUPPET_BMESH: &[u8] = include_bytes!("Assets/Creepy_Puppet.bmesh");
+
+static BACKROOMS_ENTITY_BMESH: &[u8] = include_bytes!("Assets/Backrooms_Entity.bmesh");
+static HORROR_MONSTER_BMESH: &[u8] = include_bytes!("Assets/Horror_Monster.bmesh");
+static DIRE_WOLF_BMESH: &[u8] = include_bytes!("Assets/Dire_Wolf.bmesh");
+
 impl PropAssetBank {
     pub unsafe fn load(gl: &glow::Context) -> Result<Self, String> {
         unsafe {
@@ -231,23 +279,44 @@ impl PropAssetBank {
                 GpuPropMesh::upload(gl, &parsed)
             };
             Ok(Self {
-                wet_floor_sign: load_one(WET_FLOOR_SIGN_BMESH, "wet_floor_sign")?,
-                television: load_one(TELEVISION_01_BMESH, "television_01")?,
-                barrel: load_one(BARREL_01_BMESH, "barrel_01")?,
-                wooden_table: load_one(WOODEN_TABLE_02_BMESH, "wooden_table_02")?,
-                shelf: load_one(SHELF_01_BMESH, "shelf_01")?,
-                cardboard_box: load_one(CARDBOARD_BOX_01_BMESH, "cardboard_box_01")?,
-                wooden_crate: load_one(WOODEN_CRATE_01_BMESH, "wooden_crate_01")?,
-                steel_shelves: load_one(STEEL_FRAME_SHELVES_01_BMESH, "steel_frame_shelves_01")?,
-                fire_extinguisher: load_one(FIRE_EXTINGUISHER_01_BMESH, "fire_extinguisher_01")?,
-                monobloc_chair: load_one(MONOBLOC_CHAIR_01_BMESH, "monobloc_chair_01")?,
-                school_chair: load_one(SCHOOL_CHAIR_01_BMESH, "school_chair_01")?,
-                nightstand: load_one(CLASSIC_NIGHTSTAND_01_BMESH, "classic_nightstand_01")?,
-                trash_can: load_one(METAL_TRASH_CAN_BMESH, "metal_trash_can")?,
-                security_camera: load_one(SECURITY_CAMERA_01_BMESH, "security_camera_01")?,
-                cassette_player: load_one(CASSETTE_PLAYER_BMESH, "cassette_player")?,
-                vintage_flashlight: load_one(VINTAGE_FLASHLIGHT_BMESH, "vintage_flashlight")?,
-                plastic_thermos: load_one(PLASTIC_THERMOS_BMESH, "plastic_thermos")?,
+                wet_floor_sign: load_one(WET_FLOOR_SIGN_BMESH, "Wet_Floor_Sign")?,
+                television: load_one(TELEVISION_01_BMESH, "Television_One")?,
+                barrel: load_one(BARREL_01_BMESH, "Barrel_One")?,
+                wooden_table: load_one(WOODEN_TABLE_02_BMESH, "Wooden_Table_Two")?,
+                shelf: load_one(SHELF_01_BMESH, "Shelf_One")?,
+                cardboard_box: load_one(CARDBOARD_BOX_01_BMESH, "Cardboard_Box_One")?,
+                wooden_crate: load_one(WOODEN_CRATE_01_BMESH, "Wooden_Crate_One")?,
+                steel_shelves: load_one(STEEL_FRAME_SHELVES_01_BMESH, "Steel_Frame_Shelves_One")?,
+                fire_extinguisher: load_one(FIRE_EXTINGUISHER_01_BMESH, "Fire_Extinguisher_One")?,
+                monobloc_chair: load_one(MONOBLOC_CHAIR_01_BMESH, "Monobloc_Chair_One")?,
+                school_chair: load_one(SCHOOL_CHAIR_01_BMESH, "School_Chair_One")?,
+                nightstand: load_one(CLASSIC_NIGHTSTAND_01_BMESH, "Classic_Nightstand_One")?,
+                trash_can: load_one(METAL_TRASH_CAN_BMESH, "Metal_Trash_Can")?,
+                security_camera: load_one(SECURITY_CAMERA_01_BMESH, "Security_Camera_One")?,
+                cassette_player: load_one(CASSETTE_PLAYER_BMESH, "Cassette_Player")?,
+                vintage_flashlight: load_one(VINTAGE_FLASHLIGHT_BMESH, "Vintage_Flashlight")?,
+                plastic_thermos: load_one(PLASTIC_THERMOS_BMESH, "Plastic_Thermos")?,
+                wheelchair: load_one(WHEELCHAIR_ONE_BMESH, "Wheelchair_One")?,
+                power_box: load_one(POWER_BOX_ONE_BMESH, "Power_Box_One")?,
+                payphone: load_one(PAYPHONE_ONE_BMESH, "Payphone_One")?,
+                boombox: load_one(BOOMBOX_ONE_BMESH, "Boombox_One")?,
+                portable_generator: load_one(PORTABLE_GENERATOR_BMESH, "Portable_Generator")?,
+                roller_shutter_door: load_one(ROLLER_SHUTTER_DOOR_BMESH, "Roller_Shutter_Door")?,
+                worn_metal_rack: load_one(WORN_METAL_RACK_BMESH, "Worn_Metal_Rack")?,
+                industrial_lamp: load_one(INDUSTRIAL_LAMP_BMESH, "Industrial_Lamp")?,
+                wall_clock: load_one(WALL_CLOCK_BMESH, "Wall_Clock")?,
+                road_barrier: load_one(ROAD_BARRIER_BMESH, "Road_Barrier")?,
+                tool_cart: load_one(TOOL_CART_BMESH, "Tool_Cart")?,
+                megaphone: load_one(MEGAPHONE_ONE_BMESH, "Megaphone_One")?,
+                hospital_gurney: load_one(HOSPITAL_GURNEY_BMESH, "Hospital_Gurney")?,
+                barricaded_door: load_one(BARRICADED_DOOR_BMESH, "Barricaded_Door")?,
+                dress_mannequin: load_one(DRESS_MANNEQUIN_BMESH, "Dress_Mannequin")?,
+                old_camcorder: load_one(OLD_CAMCORDER_BMESH, "Old_Camcorder")?,
+                porcelain_mask: load_one(PORCELAIN_MASK_BMESH, "Porcelain_Mask")?,
+                creepy_puppet: load_one(CREEPY_PUPPET_BMESH, "Creepy_Puppet")?,
+                backrooms_entity: load_one(BACKROOMS_ENTITY_BMESH, "Backrooms_Entity")?,
+                horror_monster: load_one(HORROR_MONSTER_BMESH, "Horror_Monster")?,
+                dire_wolf: load_one(DIRE_WOLF_BMESH, "Dire_Wolf")?,
             })
         }
     }
@@ -271,6 +340,27 @@ impl PropAssetBank {
             self.cassette_player.destroy(gl);
             self.vintage_flashlight.destroy(gl);
             self.plastic_thermos.destroy(gl);
+            self.wheelchair.destroy(gl);
+            self.power_box.destroy(gl);
+            self.payphone.destroy(gl);
+            self.boombox.destroy(gl);
+            self.portable_generator.destroy(gl);
+            self.roller_shutter_door.destroy(gl);
+            self.worn_metal_rack.destroy(gl);
+            self.industrial_lamp.destroy(gl);
+            self.wall_clock.destroy(gl);
+            self.road_barrier.destroy(gl);
+            self.tool_cart.destroy(gl);
+            self.megaphone.destroy(gl);
+            self.hospital_gurney.destroy(gl);
+            self.barricaded_door.destroy(gl);
+            self.dress_mannequin.destroy(gl);
+            self.old_camcorder.destroy(gl);
+            self.porcelain_mask.destroy(gl);
+            self.creepy_puppet.destroy(gl);
+            self.backrooms_entity.destroy(gl);
+            self.horror_monster.destroy(gl);
+            self.dire_wolf.destroy(gl);
         }
     }
 }

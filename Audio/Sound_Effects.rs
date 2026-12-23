@@ -6,6 +6,7 @@ use crate::dsp::{
     advance_phase, compute_spatial, flush_denormal, sanitize, saw01, sine01, smoothing_coeff,
     tri01, NoiseGen, OnePoleLp, SpatialParams, Svf,
 };
+use crate::sample_bank::{SampleBank, SampleId, SAMPLE_RATE_HZ};
 
 pub const MAX_VOICES: usize = 32;
 
@@ -61,6 +62,10 @@ struct Voice {
     p4: f32,
     hold_val: f32,
     hold_timer: f32,
+    sample_id: Option<SampleId>,
+    sample_pos: f32,
+    sample_step: f32,
+    sample_mix: f32,
     is_spatial: bool,
     sx: f32,
     sz: f32,
@@ -93,6 +98,10 @@ impl Voice {
             p4: 0.0,
             hold_val: 0.0,
             hold_timer: 0.0,
+            sample_id: None,
+            sample_pos: 0.0,
+            sample_step: 1.0,
+            sample_mix: 0.0,
             is_spatial: false,
             sx: 0.0,
             sz: 0.0,
@@ -117,6 +126,8 @@ pub struct SfxPool {
     pan_alpha: f32,
     noise: NoiseGen,
     voices: [Voice; MAX_VOICES],
+    samples: SampleBank,
+    variant_counter: usize,
     ctrl_counter: u32,
 }
 
@@ -129,6 +140,8 @@ impl SfxPool {
             pan_alpha: smoothing_coeff(0.012, sr),
             noise: NoiseGen::new(0x5F10_C0DE_DEAD_BEEF),
             voices: std::array::from_fn(|_| Voice::inactive(sr)),
+            samples: SampleBank::load_embedded(),
+            variant_counter: 0,
             ctrl_counter: 0,
         }
     }
@@ -427,6 +440,138 @@ impl SfxPool {
             }
         }
 
+        self.variant_counter = self.variant_counter.wrapping_add(1);
+        let var = self.variant_counter;
+        let (sample_id, sample_mix, sample_pitch_mul) = match kind {
+            SfxKind::FootstepCarpet => (
+                Some([
+                    SampleId::FootstepCarpetOne,
+                    SampleId::FootstepCarpetTwo,
+                    SampleId::FootstepCarpetThree,
+                ][var % 3]),
+                0.82,
+                1.0,
+            ),
+            SfxKind::FootstepRedCarpet => (
+                Some([
+                    SampleId::FootstepCarpetOne,
+                    SampleId::FootstepCarpetTwo,
+                    SampleId::FootstepCarpetThree,
+                ][var % 3]),
+                0.78,
+                0.86,
+            ),
+            SfxKind::FootstepConcrete => (
+                Some([
+                    SampleId::FootstepConcreteOne,
+                    SampleId::FootstepConcreteTwo,
+                    SampleId::FootstepConcreteThree,
+                ][var % 3]),
+                0.86,
+                1.0,
+            ),
+            SfxKind::FootstepAsphalt | SfxKind::FootstepLinoleum => (
+                Some([
+                    SampleId::FootstepConcreteOne,
+                    SampleId::FootstepConcreteTwo,
+                    SampleId::FootstepConcreteThree,
+                ][var % 3]),
+                0.76,
+                if matches!(kind, SfxKind::FootstepLinoleum) { 1.16 } else { 0.92 },
+            ),
+            SfxKind::FootstepWood => (
+                Some([
+                    SampleId::FootstepWoodOne,
+                    SampleId::FootstepWoodTwo,
+                    SampleId::FootstepWoodThree,
+                ][var % 3]),
+                0.86,
+                1.0,
+            ),
+            SfxKind::FootstepGrass => (
+                Some([SampleId::FootstepGrassOne, SampleId::FootstepGrassTwo][var % 2]),
+                0.88,
+                1.0,
+            ),
+            SfxKind::FootstepGrate => (
+                Some(if var % 2 == 0 {
+                    SampleId::ImpactMetalLight
+                } else {
+                    SampleId::FootstepHardOne
+                }),
+                0.68,
+                1.08,
+            ),
+            SfxKind::FootstepCeramic => (
+                Some([SampleId::FootstepHardOne, SampleId::FootstepHardTwo][var % 2]),
+                0.76,
+                1.20,
+            ),
+            SfxKind::FootstepWater => (Some(SampleId::WaterDrop), 0.34, 1.15),
+            SfxKind::FlashlightClick { on } => (
+                Some(if on {
+                    SampleId::FlashlightSwitchOn
+                } else {
+                    SampleId::FlashlightSwitchOff
+                }),
+                0.88,
+                1.0,
+            ),
+            SfxKind::Battery => (Some(SampleId::MetalClick), 0.65, 1.05),
+            SfxKind::Glowstick => (Some(SampleId::ImpactGlass), 0.48, 1.25),
+            SfxKind::LoreNote => (
+                Some(if var % 2 == 0 {
+                    SampleId::PageFlip
+                } else {
+                    SampleId::CameraShutter
+                }),
+                0.78,
+                1.0,
+            ),
+            SfxKind::FuseActivate => (Some(SampleId::FuseLatch), 0.72, 0.92),
+            SfxKind::ExitOpened => (Some(SampleId::DoorOpen), 0.76, 0.85),
+            SfxKind::SectorEscaped => (Some(SampleId::DoorClose), 0.55, 0.82),
+            SfxKind::UiClick => (Some(SampleId::InterfaceClick), 0.82, 1.0),
+            SfxKind::DistantMetalThud => (Some(SampleId::ImpactMetalHeavy), 0.78, 0.66),
+            SfxKind::DistantScrape => (
+                Some(if var % 2 == 0 {
+                    SampleId::CorridorCreakOne
+                } else {
+                    SampleId::CorridorCreakTwo
+                }),
+                0.76,
+                0.78,
+            ),
+            SfxKind::CrouchRustle { down } => (
+                Some(if down {
+                    SampleId::ClothRustleOne
+                } else {
+                    SampleId::ClothRustleTwo
+                }),
+                0.85,
+                if down { 0.95 } else { 1.06 },
+            ),
+            SfxKind::LandThud { surface } => match surface {
+                4 => (Some(SampleId::LandWood), 0.76, 0.95),
+                2 => (Some(SampleId::ImpactMetalHeavy), 0.65, 0.92),
+                3 => (Some(SampleId::WaterDrop), 0.45, 0.88),
+                1 | 5 | 6 | 9 => (Some(SampleId::LandSoft), 0.68, 1.04),
+                _ => (Some(SampleId::LandSoft), 0.74, 0.94),
+            },
+            SfxKind::JumpEffort => (Some(SampleId::ClothRustleOne), 0.46, 1.24),
+            _ => (None, 0.0, 1.0),
+        };
+        v.sample_id = sample_id;
+        v.sample_pos = 0.0;
+        v.sample_step = (SAMPLE_RATE_HZ / sr) * pitch * sample_pitch_mul;
+        v.sample_mix = sample_mix;
+        if let Some(id) = sample_id {
+            let sdur = self.samples.duration_sec(id) / (pitch * sample_pitch_mul).max(0.25);
+            if sdur > v.duration {
+                v.duration = sdur.min(2.6);
+            }
+        }
+
         self.voices[slot] = v;
     }
 
@@ -487,7 +632,15 @@ impl SfxPool {
             let t = v.age;
             let dur = v.duration;
             let u = (t / dur).clamp(0.0, 1.0);
-            let mono = synth_voice_sample(v, t, u, sr, inv_sr, white, pink);
+            let synth_mono = synth_voice_sample(v, t, u, sr, inv_sr, white, pink);
+            let mono = if let Some(sid) = v.sample_id {
+                let rec = self.samples.sample_linear(sid, v.sample_pos);
+                v.sample_pos += v.sample_step;
+                let mix = v.sample_mix;
+                rec * mix + synth_mono * (1.0 - mix * 0.65)
+            } else {
+                synth_mono
+            };
 
             let filtered = if v.is_spatial {
                 v.lp_air.process(mono)

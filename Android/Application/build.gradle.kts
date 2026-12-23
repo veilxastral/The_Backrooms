@@ -46,7 +46,7 @@ android {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
 
-        val googleWebClientId = (project.findProperty("googleWebClientId") as String?) ?: ""
+        val googleWebClientId = ((project.findProperty("googleWebClientId") as String?) ?: "").trim().replace("\"", "")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 

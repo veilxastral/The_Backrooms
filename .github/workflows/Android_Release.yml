@@ -128,6 +128,7 @@ jobs:
         env:
           LIMINAL_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           LIMINAL_KEY_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
           chmod +x ./gradlew
           FORMAT="${{ github.event.inputs.format || 'apk' }}"
@@ -137,11 +138,21 @@ jobs:
             TASK=":Application:assembleRelease"
           fi
 
+          CLIENT_ID="$(printf '%s' "${GOOGLE_WEB_CLIENT_ID:-}" | tr -d '[:space:]')"
+          if [ -n "$CLIENT_ID" ]; then
+            echo "Google Sign-In OAuth Web Client ID: configured"
+          else
+            echo "::warning::GOOGLE_WEB_CLIENT_ID secret is empty; building with Guest-only fallback."
+          fi
+
           attempt=1
           max_attempts=3
           delay=10
           while true; do
             extra_flags=(--no-daemon --stacktrace)
+            if [ -n "$CLIENT_ID" ]; then
+              extra_flags+=("-PgoogleWebClientId=$CLIENT_ID")
+            fi
             if [ "$attempt" -gt 1 ]; then
               extra_flags+=(--refresh-dependencies)
             fi
@@ -149,7 +160,7 @@ jobs:
               extra_flags+=(--info)
             fi
 
-            echo "=== Running ./gradlew $TASK ${extra_flags[*]} (attempt $attempt/$max_attempts) ==="
+            echo "=== Running ./gradlew $TASK (attempt $attempt/$max_attempts) ==="
             if ./gradlew "$TASK" "${extra_flags[@]}"; then
               break
             fi
@@ -166,13 +177,15 @@ jobs:
 
       - name: Verify APK signature and 16 KB ZIP alignment
         if: ${{ (github.event.inputs.format || 'apk') == 'apk' }}
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
           BT="$ANDROID_HOME/build-tools/${BUILD_TOOLS}"
           APK="Android/Application/build/outputs/apk/release/Application-release.apk"
           "$BT/apksigner" verify --verbose "$APK"
           "$BT/zipalign" -c -P 16 -v 4 "$APK" | grep -E "libbackrooms\.so|Verification"
           python3 -c '
-          import zipfile, sys
+          import os, zipfile, sys
           with zipfile.ZipFile(sys.argv[1]) as z:
               dex_names = sorted(n for n in z.namelist() if n.startswith("classes") and n.endswith(".dex"))
               blob = b"".join(z.read(n) for n in dex_names)
@@ -183,8 +196,12 @@ jobs:
               b"backrooms_liminal_profile_v1",
               b"YELLOW HALLS",
           ]
+          oauth_suffix = b"apps.googleusercontent.com"
+          if os.environ.get("GOOGLE_WEB_CLIENT_ID", "").strip():
+              required.append(oauth_suffix)
           missing = [r.decode() for r in required if r not in blob]
           print(f"DEX files: {dex_names} ({len(blob)} bytes total)")
+          print(f"OAuth Web Client ID baked into DEX: {oauth_suffix in blob}")
           if missing:
               sys.exit(f"Missing expected symbols in APK DEX: {missing}")
           print("DEX symbol check passed.")

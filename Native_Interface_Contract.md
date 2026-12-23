@@ -47,7 +47,7 @@ object NativeBridge {
     external fun nativeTriggerAction(actionCode: Int)
     // actionCode: 1 = ToggleFlashlight, 2 = DropFlare, 3 = UseAlmond, 4..8 = QuickPing (Danger, Item, Here, GroupUp, Exit)
 
-    // Settings
+    // Settings & Cosmetics
     external fun nativeApplySettings(
         qualityLevel: Int,   // 0=Low, 1=Medium, 2=High, 3=Ultra
         vhsFxEnabled: Boolean,
@@ -58,6 +58,9 @@ object NativeBridge {
         invertY: Boolean,
         touchSens: Float
     )
+
+    /** Apply local cosmetic Hazmat suit skin (0..7) and floor footprint trail style (0..5). */
+    external fun nativeApplyCosmetics(suitSkinId: Int, footprintStyleId: Int)
 
     /** Poll latest JSON state snapshot from Rust engine (called at ~20 Hz by Compose loop). Never blocks. */
     external fun nativePollStateJson(): String

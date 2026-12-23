@@ -25,12 +25,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -62,18 +66,21 @@ import com.liminal.backrooms.GameSettings
 import com.liminal.backrooms.HazmatSwatch
 import com.liminal.backrooms.LocalAppStrings
 import com.liminal.backrooms.NativeBridge
+import com.liminal.backrooms.PlayerProfileState
 import kotlin.random.Random
 
 @Composable
 fun MainMenuScreen(
     settings: GameSettings,
+    profile: PlayerProfileState,
     onNameChange: (String) -> Unit,
     onColorChange: (Int) -> Unit,
     onLangChange: (AppLang) -> Unit,
     onStartSolo: (mode: GameModeOpt, difficulty: DifficultyOpt, seed: Long, biomeLock: BiomeLockOpt) -> Unit,
     onOpenOnline: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenGuide: () -> Unit
+    onOpenGuide: () -> Unit,
+    onOpenProfileHub: (ProfileHubTab) -> Unit
 ) {
     val s = LocalAppStrings.current
     var showSoloSheet by remember { mutableStateOf(false) }
@@ -121,8 +128,50 @@ fun MainMenuScreen(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // Operative Level / BP Quick Pill
+                    val lp = profile.levelProgress
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(LiminalColors.ObsidianGlassStrong)
+                            .border(1.dp, LiminalColors.AmberPhosphor.copy(alpha = 0.65f), RoundedCornerShape(3.dp))
+                            .clickable { onOpenProfileHub(ProfileHubTab.PROFILE) }
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(LiminalColors.AmberPhosphor)
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = "LV ${lp.level}",
+                                fontFamily = MonoFamily,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 9.sp,
+                                color = LiminalColors.ObsidianDeep,
+                                style = TnumStyle
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = LiminalColors.AmberPhosphor,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "${profile.almondCredits} BP",
+                            fontFamily = MonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            color = LiminalColors.AmberPhosphor,
+                            style = TnumStyle
+                        )
+                    }
                     TacticalChip(
                         text = "TR",
                         selected = settings.lang == AppLang.TR,
@@ -286,7 +335,7 @@ fun MainMenuScreen(
 
                 // Right Action Deck
                 Column(
-                    modifier = Modifier.width(292.dp),
+                    modifier = Modifier.width(336.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     MenuActionCard(
@@ -324,6 +373,35 @@ fun MainMenuScreen(
                             height = 42.dp,
                             modifier = Modifier.weight(1f),
                             onClick = onOpenGuide
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TacticalButton(
+                            text = s.tabShop,
+                            icon = Icons.Rounded.ShoppingBag,
+                            accent = LiminalColors.AmberPhosphor,
+                            height = 38.dp,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenProfileHub(ProfileHubTab.SHOP) }
+                        )
+                        TacticalButton(
+                            text = s.tabWardrobe,
+                            icon = Icons.Rounded.Style,
+                            accent = LiminalColors.SignalGreen,
+                            height = 38.dp,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenProfileHub(ProfileHubTab.WARDROBE) }
+                        )
+                        TacticalButton(
+                            text = s.tabBattlePass,
+                            icon = Icons.Rounded.EmojiEvents,
+                            accent = LiminalColors.PhosphorCyan,
+                            height = 38.dp,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenProfileHub(ProfileHubTab.BATTLE_PASS) }
                         )
                     }
                 }

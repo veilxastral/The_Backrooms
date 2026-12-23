@@ -621,6 +621,8 @@ fn render_thread_main(
                 crouch_blend,
                 air_factor,
                 land_dip,
+                suit_skin_id: settings.suit_skin_id,
+                footprint_style_id: settings.footprint_style_id,
                 extra_pickups: &[],
                 extra_props: &[],
             };
@@ -983,6 +985,20 @@ pub extern "system" fn Java_com_liminal_backrooms_NativeBridge_nativeApplySettin
     }
     if let Ok(mut aud) = e.audio_engine.try_lock() {
         aud.set_volumes(master_vol, ambience_vol, sfx_vol);
+    }
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_liminal_backrooms_NativeBridge_nativeApplyCosmetics<'local>(
+    _env: jni::EnvUnowned<'local>,
+    _class: jni::objects::JClass<'local>,
+    suit_skin_id: jni::sys::jint,
+    footprint_style_id: jni::sys::jint,
+) {
+    if let Ok(mut st) = engine().state.lock() {
+        st.settings.suit_skin_id = suit_skin_id.clamp(0, 7) as u32;
+        st.settings.footprint_style_id = footprint_style_id.clamp(0, 5) as u32;
     }
 }
 

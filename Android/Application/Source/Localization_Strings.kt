@@ -191,6 +191,20 @@ data class AppStrings(
     val habitatsLabel: String,
     val levelArrivalTag: String,
     val selectConfirm: String,
+    // Phase 3 Profile / Auth / Shop / Wardrobe / Battle Pass
+    val tabProfile: String,
+    val tabShop: String,
+    val tabWardrobe: String,
+    val tabBattlePass: String,
+    val googleAccountHeader: String,
+    val accountGoogle: String,
+    val accountGuest: String,
+    val googleSignIn: String,
+    val googleSignOut: String,
+    val careerStatsHeader: String,
+    val resetLocalData: String,
+    val levelUpBadge: String,
+    val rewardEarnedHeader: String,
     // Visor color names
     val colorNames: List<String>
 )
@@ -374,6 +388,19 @@ object Strings {
         habitatsLabel = "KATLAR",
         levelArrivalTag = "KAT GEÇİŞİ",
         selectConfirm = "SEÇ",
+        tabProfile = "PROFİL",
+        tabShop = "MAĞAZA",
+        tabWardrobe = "DOLABIM",
+        tabBattlePass = "SAVAŞ BİLETİ",
+        googleAccountHeader = "GOOGLE HESABI",
+        accountGoogle = "BAĞLI",
+        accountGuest = "MİSAFİR",
+        googleSignIn = "GOOGLE İLE BAĞLAN",
+        googleSignOut = "OTURUMU KAPAT",
+        careerStatsHeader = "KARİYER İSTATİSTİKLERİ",
+        resetLocalData = "YEREL PROFİLİ SİL",
+        levelUpBadge = "SEVİYE ATLADI",
+        rewardEarnedHeader = "KAZANILAN ÖDÜLLER",
         colorNames = listOf("Tehlike Sarısı", "Güvenlik Turuncusu", "Biyo-Beyaz", "Arduvaz Çelik", "Saha Zeytini", "Derin Turkuaz")
     )
 
@@ -555,6 +582,19 @@ object Strings {
         habitatsLabel = "LEVELS",
         levelArrivalTag = "ARRIVAL",
         selectConfirm = "SELECT",
+        tabProfile = "PROFILE",
+        tabShop = "SHOP",
+        tabWardrobe = "WARDROBE",
+        tabBattlePass = "BATTLE PASS",
+        googleAccountHeader = "GOOGLE ACCOUNT",
+        accountGoogle = "LINKED",
+        accountGuest = "GUEST",
+        googleSignIn = "SIGN IN WITH GOOGLE",
+        googleSignOut = "SIGN OUT",
+        careerStatsHeader = "CAREER TELEMETRY",
+        resetLocalData = "DELETE LOCAL PROFILE",
+        levelUpBadge = "LEVEL UP",
+        rewardEarnedHeader = "RUN REWARDS",
         colorNames = listOf("Hazard Yellow", "Safety Orange", "Bio-White", "Slate Steel", "Field Olive", "Deep Teal")
     )
 

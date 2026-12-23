@@ -73,6 +73,9 @@ object NativeBridge {
         touchSens: Float
     )
 
+    /** Apply local cosmetic Hazmat suit skin (0..7) and floor footprint trail style (0..5). */
+    external fun nativeApplyCosmetics(suitSkinId: Int, footprintStyleId: Int)
+
     /** Poll latest JSON state snapshot from Rust engine (called at ~20 Hz by Compose loop). Never blocks. */
     external fun nativePollStateJson(): String
 
@@ -144,6 +147,16 @@ object NativeBridge {
                 invertY = settings.invertY,
                 touchSens = settings.touchSens
             )
+        }
+    }
+
+    fun safeApplyCosmetics(suitSkinId: Int, footprintStyleId: Int) {
+        if (isLoaded) {
+            try {
+                nativeApplyCosmetics(suitSkinId, footprintStyleId)
+            } catch (_: UnsatisfiedLinkError) {
+                // Gracefully ignored if running against an older native binary
+            }
         }
     }
 

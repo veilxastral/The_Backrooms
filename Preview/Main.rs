@@ -1660,11 +1660,12 @@ fn main() {
     }
 
     // -------------------------------------------------------------------------
-    // 29 & 30: Phase 2 CC0 High-Detail Entities & Props Studio Showcases
+    // 29, 30 & 31: Phase 2/3 CC0 Entities, Props, and Cosmetics/Footprints Showcases
     // -------------------------------------------------------------------------
     for (mode, fname) in [
         (0u32, "29_phase2_entities_showcase.png"),
         (1u32, "30_phase2_props_showcase.png"),
+        (2u32, "31_phase3_cosmetics_showcase.png"),
     ] {
         renderer.render_showcase(mode);
         renderer.render_showcase(mode);

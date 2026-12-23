@@ -29,6 +29,8 @@ import com.liminal.backrooms.ui.FieldGuideDialog
 import com.liminal.backrooms.ui.GameHudScreen
 import com.liminal.backrooms.ui.LiminalColors
 import com.liminal.backrooms.ui.MainMenuScreen
+import com.liminal.backrooms.ui.ProfileHubDialog
+import com.liminal.backrooms.ui.ProfileHubTab
 import com.liminal.backrooms.ui.ServerBrowserScreen
 import com.liminal.backrooms.ui.SettingsDialog
 import com.liminal.backrooms.ui.VhsScanlineOverlay
@@ -37,6 +39,7 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private lateinit var settingsStore: SettingsStore
+    private lateinit var profileStore: ProfileStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,21 +48,45 @@ class MainActivity : ComponentActivity() {
         applyImmersiveMode()
 
         settingsStore = SettingsStore(applicationContext)
+        profileStore = ProfileStore(applicationContext)
         val initialSettings = settingsStore.load()
+        val initialProfile = profileStore.load()
         NativeBridge.safeApplySettings(initialSettings)
+        NativeBridge.safeApplyCosmetics(
+            suitSkinId = initialProfile.equippedSuit.nativeSkinId,
+            footprintStyleId = initialProfile.equippedFootprint.nativeStyleId
+        )
 
         setContent {
             var settings by remember { mutableStateOf(initialSettings) }
+            var profile by remember { mutableStateOf(initialProfile) }
             var engine by remember { mutableStateOf(EngineState()) }
             var inOnlineBrowser by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
             var showGuide by remember { mutableStateOf(false) }
+            var profileHubTab by remember { mutableStateOf<ProfileHubTab?>(null) }
+            var lastRunReward by remember { mutableStateOf<RunRewardBreakdown?>(null) }
 
             // Remember last solo run params for instant Play Again
             var lastSoloMode by remember { mutableStateOf(GameModeOpt.ESCAPE_FUSES) }
             var lastSoloDiff by remember { mutableStateOf(DifficultyOpt.NORMAL) }
             var lastSoloSeed by remember { mutableLongStateOf(4815162342L) }
             var lastSoloBiome by remember { mutableStateOf(BiomeLockOpt.AUTO) }
+
+            fun updateSettings(next: GameSettings) {
+                settings = next
+                settingsStore.save(next)
+                NativeBridge.safeApplySettings(next)
+            }
+
+            fun updateProfile(next: PlayerProfileState) {
+                profile = next
+                profileStore.save(next)
+                NativeBridge.safeApplyCosmetics(
+                    suitSkinId = next.equippedSuit.nativeSkinId,
+                    footprintStyleId = next.equippedFootprint.nativeStyleId
+                )
+            }
 
             // Poll Rust engine JSON state snapshot at ~20 Hz (non-blocking)
             LaunchedEffect(Unit) {
@@ -74,10 +101,31 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            fun updateSettings(next: GameSettings) {
-                settings = next
-                settingsStore.save(next)
-                NativeBridge.safeApplySettings(next)
+            // Award XP, Almond Credits (BP), and Season XP once per unique finished match
+            LaunchedEffect(engine.mode, engine.stats) {
+                if (engine.mode == "ended" && engine.stats != null) {
+                    val st = engine.stats!!
+                    val sig = ProgressionCalculator.signatureFor(st)
+                    if (sig != profile.lastProcessedRunSignature) {
+                        val reward = ProgressionCalculator.computeRunReward(st, profile.totalXp)
+                        lastRunReward = reward
+                        val nextProfile = profile.copy(
+                            totalXp = profile.totalXp + reward.xpEarned,
+                            seasonXp = profile.seasonXp + reward.seasonXpEarned,
+                            almondCredits = profile.almondCredits + reward.bpEarned,
+                            runsCompleted = profile.runsCompleted + 1,
+                            escapes = profile.escapes + if (reward.escaped) 1 else 0,
+                            totalDistanceM = profile.totalDistanceM + st.maxDistanceM.coerceAtLeast(0f),
+                            totalFuses = profile.totalFuses + st.fusesActivated.coerceAtLeast(0),
+                            totalNotes = profile.totalNotes + st.notesFound.coerceAtLeast(0),
+                            totalRevives = profile.totalRevives + st.revives.coerceAtLeast(0),
+                            lastProcessedRunSignature = sig
+                        )
+                        updateProfile(nextProfile)
+                    }
+                } else if (engine.mode == "playing") {
+                    lastRunReward = null
+                }
             }
 
             CompositionLocalProvider(LocalAppStrings provides Strings.forLang(settings.lang)) {
@@ -138,6 +186,7 @@ class MainActivity : ComponentActivity() {
                                 EndRunScreen(
                                     stats = engine.stats,
                                     isOnline = engine.room != null,
+                                    reward = lastRunReward,
                                     onPlayAgain = {
                                         NativeBridge.safeStartSolo(
                                             playerName = settings.playerName.trim().ifEmpty { "ASYNC-07" },
@@ -197,6 +246,7 @@ class MainActivity : ComponentActivity() {
                             else -> {
                                 MainMenuScreen(
                                     settings = settings,
+                                    profile = profile,
                                     onNameChange = { updateSettings(settings.copy(playerName = it)) },
                                     onColorChange = { updateSettings(settings.copy(colorIdx = it)) },
                                     onLangChange = { updateSettings(settings.copy(lang = it)) },
@@ -216,7 +266,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onOpenOnline = { inOnlineBrowser = true },
                                     onOpenSettings = { showSettings = true },
-                                    onOpenGuide = { showGuide = true }
+                                    onOpenGuide = { showGuide = true },
+                                    onOpenProfileHub = { tab -> profileHubTab = tab }
                                 )
                             }
                         }
@@ -224,7 +275,7 @@ class MainActivity : ComponentActivity() {
                         // Layer 2: Non-blocking VHS scanline & optical corner vignette film
                         VhsScanlineOverlay(enabled = settings.vhsFxEnabled)
 
-                        // Layer 3: Global Modals (Settings & Field Guide)
+                        // Layer 3: Global Modals (Settings, Field Guide, Profile/Shop/Wardrobe/Battle Pass)
                         if (showSettings) {
                             SettingsDialog(
                                 initial = settings,
@@ -234,6 +285,21 @@ class MainActivity : ComponentActivity() {
                         }
                         if (showGuide) {
                             FieldGuideDialog(onDismiss = { showGuide = false })
+                        }
+                        profileHubTab?.let { tab ->
+                            ProfileHubDialog(
+                                initialTab = tab,
+                                profile = profile,
+                                playerCallsign = settings.playerName.trim().ifEmpty { "ASYNC-07" },
+                                lang = settings.lang,
+                                onUpdateProfile = ::updateProfile,
+                                onApplyCallsign = { nextName -> updateSettings(settings.copy(playerName = nextName)) },
+                                onResetLocalProfile = {
+                                    val fresh = profileStore.resetAll()
+                                    updateProfile(fresh)
+                                },
+                                onDismiss = { profileHubTab = null }
+                            )
                         }
                     }
                 }

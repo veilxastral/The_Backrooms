@@ -26,6 +26,10 @@ Android 11–17 (`minSdk 30`–`targetSdk 37`), yalnızca **64-bit (`arm64-v8a` 
 - **Badem Suyu, Hareket Hissi & 25 Farklı Sonsuz Harita**:
   - Özel torna silüetli **Badem Suyu şişesi** (`MaterialId::AlmondLabel`), 9V pil, glowstick, saha raporu + `Cassette_Player`/`Old_Camcorder`.
   - Dikey zıplama fiziği, eğilme/kalkma yayı, iniş çökmesi, 10 yüzeye duyarlı sesler, `u_transition_fx` noclip darbesi ve 38 PBR materyal.
+- **Faz 3 — Profil, Google Giriş, Kozmetik Mağaza, Ayak İzleri & Savaş Bileti**:
+  - Gerçek Android Credential Manager (`androidx.credentials 1.6.0` + `googleid 1.2.1`) Google Giriş altyapısı (`-PgoogleWebClientId` eklendiğinde aktif; eksikse şeffaf Misafir/Yerel profil).
+  - Kalıcı XP / Seviye / Badem Puanı (`BP`) ekonomisi, 20 aşamalı *Sezon 01: Sarı Koridorlar* Savaş Bileti ve maç sonu otomatik ödül kartı.
+  - 3B oyun içine bağlı **8 Hazmat Kostümü** (`suit_skin_id`), **6 Ayak İzi Efekti** (`footprint_style_id`, 96 yuvalı ring buffer) ve **6 Operatör Afişi**.
 - **Canlı Altyapı & CI/CD**:
   - Sunucu ve politika sitesi: `https://backrooms.eaquel.blahaj.tr` · `wss://backrooms.eaquel.blahaj.tr/ws` · `eaquelxonline@gmail.com`
   - Kalıcı paket adı: `com.the.backrooms` (`versionCode = 3`, `versionName = "3.0.0"`, Android 11–17, 64-bit `arm64-v8a` & `x86_64`, 16 KB ELF/ZIP).
@@ -45,7 +49,7 @@ docker run --rm -p 8080:8080 -e PORT=8080 backrooms-server
 ### 2. Yeniden Derleme & Testler
 ```bash
 cargo test --workspace                     # 30/30 test (Audio 12 + Core 10 + Server 8)
-cargo run --release -p backrooms-preview   # 30 adet 1280x720 GLES 3.0 PNG önizleme üretir
+cargo run --release -p backrooms-preview   # 31 adet 1280x720 GLES 3.0 PNG önizleme üretir
 ./Build_Android.sh                         # arm64-v8a + x86_64 .so + 16KB kontrol + imzalı APK
 ```
 

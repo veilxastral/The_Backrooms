@@ -18,9 +18,9 @@ pub mod textures;
 
 use chunk_mesh::{is_static_baked_prop, ChunkGpuCache, Frustum, POOL_DECK_Y, POOL_WATER_Y};
 use entities::{
-    draw_ceiling_diffuser, draw_entity, draw_exit_gate, draw_flare, draw_fuse_box,
+    draw_ceiling_diffuser, draw_entity, draw_exit_gate, draw_flare, draw_footprints, draw_fuse_box,
     draw_hazmat_player, draw_hazmat_player_ex, draw_pickup, draw_vol_mesh, draw_world_prop,
-    queue_ping_marker, Primitives, VolItem,
+    queue_ping_marker, FootprintStamp, Primitives, VolItem,
 };
 use glow::HasContext;
 use particles::ParticleSystem;
@@ -63,6 +63,8 @@ pub struct RenderScene<'a> {
     pub crouch_blend: f32,
     pub air_factor: f32,
     pub land_dip: f32,
+    pub suit_skin_id: u32,
+    pub footprint_style_id: u32,
     pub extra_pickups: &'a [backrooms_core::world::PickupSpawn],
     pub extra_props: &'a [backrooms_core::world::PropSpec],
 }
@@ -91,6 +93,8 @@ impl Default for RenderScene<'static> {
             crouch_blend: 0.0,
             air_factor: 0.0,
             land_dip: 0.0,
+            suit_skin_id: 0,
+            footprint_style_id: 0,
             extra_pickups: &[],
             extra_props: &[],
         }
@@ -283,6 +287,9 @@ pub struct Renderer {
     post: Option<PostTarget>,
     vol_queue: Vec<VolItem>,
     collected_set: HashSet<u64>,
+    footprints: Vec<FootprintStamp>,
+    last_step_pos: Option<[f32; 2]>,
+    step_left: bool,
     prev_biome: Option<BiomeId>,
     cur_fog_col: [f32; 3],
     cur_fog_density: f32,
@@ -382,6 +389,9 @@ impl Renderer {
             post,
             vol_queue: Vec::with_capacity(192),
             collected_set: HashSet::new(),
+            footprints: Vec::with_capacity(96),
+            last_step_pos: None,
+            step_left: true,
             prev_biome: None,
             cur_fog_col: [0.0, 0.0, 0.0],
             cur_fog_density: 0.04,
@@ -877,6 +887,55 @@ impl Renderer {
                 draw_flare(gl, su, &self.textures, &self.prims, f, fy, &mut self.vol_queue);
             }
 
+            // 4b. Persistent Cosmetic Floor Footprint Trail (ring-buffered 96 stamps, zero allocs/frame)
+            if scene.local_player_id != 0 && scene.air_factor < 0.25 && scene.time_sec > 0.05 {
+                let cur_xz = [eye.x, eye.z];
+                let should_stamp = match self.last_step_pos {
+                    None => {
+                        self.last_step_pos = Some(cur_xz);
+                        false
+                    }
+                    Some(prev) => {
+                        let dx = cur_xz[0] - prev[0];
+                        let dz = cur_xz[1] - prev[1];
+                        let d2 = dx * dx + dz * dz;
+                        if d2 > 36.0 {
+                            self.last_step_pos = Some(cur_xz);
+                            false
+                        } else {
+                            d2 >= 0.56 * 0.56
+                        }
+                    }
+                };
+                if should_stamp {
+                    self.last_step_pos = Some(cur_xz);
+                    let lat = if self.step_left { -0.14f32 } else { 0.14f32 };
+                    let rx = scene.cam_yaw.cos() * lat;
+                    let rz = scene.cam_yaw.sin() * lat;
+                    let fx = eye.x + rx;
+                    let fz = eye.z + rz;
+                    let fy = surface_floor_y(world, fx, fz);
+                    if self.footprints.len() >= 96 {
+                        self.footprints.remove(0);
+                    }
+                    self.footprints.push(FootprintStamp {
+                        x: fx,
+                        floor_y: fy,
+                        z: fz,
+                        yaw: scene.cam_yaw,
+                        is_left: self.step_left,
+                        born_sec: scene.time_sec,
+                        style_id: scene.footprint_style_id,
+                    });
+                    self.step_left = !self.step_left;
+                }
+            }
+            self.footprints.retain(|st| {
+                let age = scene.time_sec - st.born_sec;
+                (0.0..=14.0).contains(&age)
+            });
+            draw_footprints(gl, su, &self.textures, &self.prims, &self.footprints, scene.time_sec);
+
             // 5. High-Detail Rigged Hazmat Explorer players
             for p in scene.players {
                 if !scene.draw_local_body && p.id == scene.local_player_id {
@@ -904,6 +963,7 @@ impl Renderer {
                         scene.air_factor,
                         0.0,
                         scene.land_dip,
+                        scene.suit_skin_id,
                     );
                 } else {
                     draw_hazmat_player(gl, su, &self.textures, &self.prims, p, fy, t, &mut self.vol_queue);
@@ -1102,15 +1162,15 @@ impl Renderer {
     /// horror entities via their live draw functions; `mode=1`: all 18 new CC0 props arranged in 2 rows).
     pub fn render_showcase(&mut self, mode: u32) {
         let gl = &self.gl;
-        let eye = if mode == 0 {
-            Vec3::new(0.0, 1.55, 5.25)
-        } else {
-            Vec3::new(0.0, 2.55, 8.20)
+        let eye = match mode {
+            0 => Vec3::new(0.0, 1.55, 5.25),
+            2 => Vec3::new(0.0, 2.15, 5.35),
+            _ => Vec3::new(0.0, 2.55, 8.20),
         };
-        let target = if mode == 0 {
-            Vec3::new(0.0, 1.25, 0.0)
-        } else {
-            Vec3::new(0.0, 0.90, -0.45)
+        let target = match mode {
+            0 => Vec3::new(0.0, 1.25, 0.0),
+            2 => Vec3::new(0.0, 0.78, 0.40),
+            _ => Vec3::new(0.0, 0.90, -0.45),
         };
         let fwd = target.sub(eye).normalize();
         let right = fwd.cross(Vec3::new(0.0, 1.0, 0.0)).normalize();
@@ -1251,6 +1311,76 @@ impl Renderer {
                         &mut vols,
                     );
                 }
+            } else if mode == 2 {
+                // Phase 3 showcase: 4 distinct Hazmat Costumes + glowing floor Footprint Trails
+                let mut vols = Vec::new();
+                let mut stamps = Vec::new();
+                let lineup: [(u32, u32, f32, f32); 4] = [
+                    (0, 2, -2.55, 0.35), // Classic Yellow + Amber Flare footprints
+                    (5, 3, -0.85, 0.15), // Poolrooms Teal + Almond Cyan footprints
+                    (6, 4, 0.85, -0.15), // Crimson Runner + Crimson Echo footprints
+                    (7, 5, 2.55, -0.35), // Liminal Gold + Void Static footprints
+                ];
+                for (i, (skin_id, fp_id, px, yaw_off)) in lineup.into_iter().enumerate() {
+                    let p = PlayerState {
+                        id: 100 + i as u32,
+                        name: format!("S{skin_id}"),
+                        color: backrooms_core::proto::HazmatColor::HazardYellow,
+                        x: px,
+                        y: 1.66,
+                        z: -0.65,
+                        yaw: std::f32::consts::PI + yaw_off,
+                        pitch: 0.0,
+                        vx: 0.0,
+                        vz: 0.0,
+                        sprinting: false,
+                        crouching: false,
+                        flashlight_on: true,
+                        battery: 100.0,
+                        stamina: 100.0,
+                        sanity: 100.0,
+                        health: 100.0,
+                        downed: false,
+                        revive_progress: 0.0,
+                        glowsticks: 3,
+                        almond_waters: 1,
+                        notes_found: 0,
+                        distance_m: 12.0,
+                        ping_ms: 15,
+                        walk_phase: i as f32 * 0.9,
+                        biome: BiomeId::Level0Lobby,
+                    };
+                    draw_hazmat_player_ex(
+                        gl,
+                        su,
+                        &self.textures,
+                        &self.prims,
+                        &p,
+                        0.0,
+                        0.8,
+                        &mut vols,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        skin_id,
+                    );
+                    for s in 0..5 {
+                        let z = -0.10 + s as f32 * 0.56;
+                        let is_left = s % 2 == 0;
+                        let x = px + if is_left { -0.14 } else { 0.14 };
+                        stamps.push(FootprintStamp {
+                            x,
+                            floor_y: 0.0,
+                            z,
+                            yaw: std::f32::consts::PI,
+                            is_left,
+                            born_sec: (s as f32) * 0.8,
+                            style_id: fp_id,
+                        });
+                    }
+                }
+                draw_footprints(gl, su, &self.textures, &self.prims, &stamps, 3.6);
             } else {
                 gl.disable(glow::CULL_FACE);
                 let back_row: [(&glb::GpuPropMesh, f32, f32, f32, f32); 8] = [

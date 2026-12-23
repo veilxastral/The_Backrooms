@@ -1502,6 +1502,7 @@ private fun PauseOverlay(
 fun EndRunScreen(
     stats: RunStatsModel?,
     isOnline: Boolean,
+    reward: com.liminal.backrooms.RunRewardBreakdown? = null,
     onPlayAgain: () -> Unit,
     onReturnLobby: () -> Unit,
     onReturnMenu: () -> Unit
@@ -1518,14 +1519,14 @@ fun EndRunScreen(
     ) {
         CamcorderCornerBrackets(color = accent.copy(alpha = 0.5f))
         TacticalPanel(
-            modifier = Modifier.width(520.dp),
+            modifier = Modifier.width(540.dp),
             backgroundColor = LiminalColors.ObsidianPanel,
             borderColor = accent.copy(alpha = 0.72f),
             cornerColor = accent
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1558,6 +1559,42 @@ fun EndRunScreen(
                     StatTile(s.statFuses, st.fusesActivated.toString(), LiminalColors.AmberPhosphor, Modifier.weight(1f))
                     StatTile(s.statNotes, st.notesFound.toString(), LiminalColors.PhosphorCyan, Modifier.weight(1f))
                     StatTile(s.statRevives, st.revives.toString(), LiminalColors.HazardOrange, Modifier.weight(1f))
+                }
+
+                // Phase 3 Progression Reward Strip
+                if (reward != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color(0xB8181D13))
+                            .border(1.dp, LiminalColors.AmberPhosphor.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = s.rewardEarnedHeader,
+                                fontFamily = MonoFamily,
+                                fontSize = 8.sp,
+                                color = LiminalColors.BoneMuted
+                            )
+                            Text(
+                                text = "+${reward.xpEarned} XP  ·  +${reward.bpEarned} BP  ·  +${reward.seasonXpEarned} S-XP",
+                                fontFamily = MonoFamily,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 11.5.sp,
+                                color = LiminalColors.AmberPhosphor,
+                                style = TnumStyle
+                            )
+                        }
+                        if (reward.leveledUp) {
+                            StatusPill("${s.levelUpBadge} LV ${reward.newLevel}", LiminalColors.SignalGreen)
+                        } else {
+                            StatusPill("LV ${reward.newLevel}", LiminalColors.PhosphorCyan)
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(2.dp))

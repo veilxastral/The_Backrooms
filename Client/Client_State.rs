@@ -46,6 +46,8 @@ pub struct ClientSettings {
     pub sfx_vol: f32,
     pub invert_y: bool,
     pub touch_sens: f32,
+    pub suit_skin_id: u32,
+    pub footprint_style_id: u32,
 }
 
 impl Default for ClientSettings {
@@ -59,6 +61,8 @@ impl Default for ClientSettings {
             sfx_vol: 0.92,
             invert_y: false,
             touch_sens: 1.0,
+            suit_skin_id: 0,
+            footprint_style_id: 0,
         }
     }
 }

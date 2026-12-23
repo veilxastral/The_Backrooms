@@ -347,6 +347,93 @@ pub unsafe fn draw_entity(
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct FootprintStamp {
+    pub x: f32,
+    pub floor_y: f32,
+    pub z: f32,
+    pub yaw: f32,
+    pub is_left: bool,
+    pub born_sec: f32,
+    pub style_id: u32,
+}
+
+#[derive(Clone, Copy)]
+pub struct SuitSkinSpec {
+    pub suit_rgb: [f32; 3],
+    pub trim_rgb: [f32; 3],
+    pub visor_glow: [f32; 3],
+    pub visor_strength: f32,
+    pub rough: f32,
+    pub metal: f32,
+}
+
+pub fn suit_skin_spec(skin_id: u32, fallback_rgb: [f32; 3]) -> SuitSkinSpec {
+    match skin_id {
+        1 => SuitSkinSpec { suit_rgb: [0.95, 0.42, 0.12], trim_rgb: [0.14, 0.15, 0.17], visor_glow: [1.0, 0.78, 0.40], visor_strength: 0.28, rough: 0.46, metal: 0.08 },
+        2 => SuitSkinSpec { suit_rgb: [0.90, 0.92, 0.88], trim_rgb: [0.18, 0.22, 0.26], visor_glow: [0.35, 0.92, 1.0], visor_strength: 0.34, rough: 0.38, metal: 0.14 },
+        3 => SuitSkinSpec { suit_rgb: [0.34, 0.41, 0.49], trim_rgb: [0.09, 0.11, 0.13], visor_glow: [0.98, 0.78, 0.30], visor_strength: 0.30, rough: 0.36, metal: 0.42 },
+        4 => SuitSkinSpec { suit_rgb: [0.36, 0.46, 0.28], trim_rgb: [0.12, 0.11, 0.09], visor_glow: [0.74, 0.96, 0.42], visor_strength: 0.26, rough: 0.58, metal: 0.06 },
+        5 => SuitSkinSpec { suit_rgb: [0.14, 0.72, 0.76], trim_rgb: [0.84, 0.92, 0.94], visor_glow: [0.50, 1.0, 0.94], visor_strength: 0.38, rough: 0.28, metal: 0.22 },
+        6 => SuitSkinSpec { suit_rgb: [0.78, 0.12, 0.14], trim_rgb: [0.08, 0.07, 0.08], visor_glow: [1.0, 0.30, 0.22], visor_strength: 0.42, rough: 0.34, metal: 0.28 },
+        7 => SuitSkinSpec { suit_rgb: [0.92, 0.74, 0.24], trim_rgb: [0.12, 0.10, 0.06], visor_glow: [1.0, 0.94, 0.62], visor_strength: 0.48, rough: 0.22, metal: 0.84 },
+        _ => SuitSkinSpec { suit_rgb: fallback_rgb, trim_rgb: [0.10, 0.11, 0.12], visor_glow: [0.96, 0.72, 0.36], visor_strength: 0.20, rough: 0.52, metal: 0.06 },
+    }
+}
+
+/// Renders fading left/right boot prints directly on the floor according to cosmetic footprint style.
+pub unsafe fn draw_footprints(
+    gl: &glow::Context,
+    u: &SceneUniforms,
+    atlas: &TextureAtlas,
+    prims: &Primitives,
+    stamps: &[FootprintStamp],
+    now_sec: f32,
+) {
+    if stamps.is_empty() {
+        return;
+    }
+    const LIFE_SEC: f32 = 14.0;
+    unsafe {
+        gl.enable(glow::BLEND);
+        gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
+        gl.depth_mask(false);
+        for st in stamps {
+            let age = (now_sec - st.born_sec).max(0.0);
+            if age > LIFE_SEC {
+                continue;
+            }
+            let fade = (1.0 - age / LIFE_SEC).powf(1.35);
+            let (col, em_str, base_alpha, unlit) = match st.style_id {
+                1 => ([0.06, 0.10, 0.12], 0.0, 0.58, false),
+                2 => ([0.98, 0.72, 0.22], 1.85, 0.66, true),
+                3 => ([0.24, 0.94, 0.98], 2.05, 0.66, true),
+                4 => ([0.98, 0.20, 0.18], 2.15, 0.70, true),
+                5 => ([0.80, 0.56, 1.0], 2.35, 0.72, true),
+                _ => ([0.09, 0.08, 0.06], 0.0, 0.44, false),
+            };
+            let style = DrawStyle {
+                tint: col,
+                emissive: if em_str > 0.0 { col } else { [0.0, 0.0, 0.0] },
+                emissive_strength: em_str * fade,
+                rough: if st.style_id == 1 { 0.14 } else { 0.85 },
+                metal: if st.style_id == 1 { 0.25 } else { 0.0 },
+                unlit,
+                alpha: base_alpha * fade,
+                ..Default::default()
+            };
+            let base = Mat4::translation(st.x, st.floor_y + 0.017, st.z).mul(Mat4::rotate_y(-st.yaw));
+            let toe_shift = if st.is_left { -0.008 } else { 0.008 };
+            let sole_m = base.mul(trs([toe_shift, 0.0, -0.055], 0.0, 0.0, 0.0, [0.115, 1.0, 0.185]));
+            let heel_m = base.mul(trs([-toe_shift, 0.0, 0.088], 0.0, 0.0, 0.0, [0.096, 1.0, 0.105]));
+            draw_mesh(gl, u, atlas, &prims.shadow_disc, &sole_m, style);
+            draw_mesh(gl, u, atlas, &prims.shadow_disc, &heel_m, style);
+        }
+        gl.depth_mask(true);
+        gl.disable(glow::BLEND);
+    }
+}
+
 /// High-detail articulated Hazmat Explorer teammate with contoured bio-suit, brass helmet collar,
 /// curved reflective visor, dual O2 tanks w/ pressure gauge & breathing hose, utility pouches & flashlight.
 pub unsafe fn draw_hazmat_player(
@@ -361,11 +448,12 @@ pub unsafe fn draw_hazmat_player(
 ) {
     let crouch_blend = if p.crouching { 1.0 } else { 0.0 };
     unsafe {
-        draw_hazmat_player_ex(gl, u, atlas, prims, p, floor_y, time_sec, vols, crouch_blend, 0.0, 0.0, 0.0);
+        draw_hazmat_player_ex(gl, u, atlas, prims, p, floor_y, time_sec, vols, crouch_blend, 0.0, 0.0, 0.0, 0);
     }
 }
 
-/// Extended articulated Hazmat Explorer renderer with smooth crouch, jump/fall airtime, and landing dip blending.
+/// Extended articulated Hazmat Explorer renderer with smooth crouch, jump/fall airtime, landing dip,
+/// and Phase 3 cosmetic Hazmat suit skin overrides (`suit_skin_id`: 0..7).
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn draw_hazmat_player_ex(
     gl: &glow::Context,
@@ -380,13 +468,15 @@ pub unsafe fn draw_hazmat_player_ex(
     air_factor: f32,
     vy: f32,
     land_dip: f32,
+    suit_skin_id: u32,
 ) {
-    let suit = p.color.rgb();
+    let skin = suit_skin_spec(suit_skin_id, p.color.rgb());
+    let suit = skin.suit_rgb;
     let suit_shadow = [suit[0] * 0.80, suit[1] * 0.80, suit[2] * 0.82];
-    let dark_trim = [0.10, 0.11, 0.12];
+    let dark_trim = skin.trim_rgb;
     let rubber_col = [0.07, 0.075, 0.085];
-    let brass_col = [0.76, 0.58, 0.24];
-    let tank_col = [0.80, 0.78, 0.72];
+    let brass_col = if suit_skin_id == 7 { [0.98, 0.84, 0.36] } else { [0.76, 0.58, 0.24] };
+    let tank_col = if suit_skin_id == 6 { [0.26, 0.20, 0.22] } else { [0.80, 0.78, 0.72] };
 
     let speed = (p.vx * p.vx + p.vz * p.vz).sqrt();
     let seed = p.id as f32 * 3.17;
@@ -419,8 +509,8 @@ pub unsafe fn draw_hazmat_player_ex(
     let root = Mat4::translation(p.x, floor_y + jump_lift, p.z).mul(Mat4::rotate_y(-p.yaw));
     let rig = eval_humanoid_rig(root, &HumanoidDimensions::HAZMAT, &final_pose);
 
-    let suit_style = solid(suit, 0.52, 0.06);
-    let suit_rib = solid(suit_shadow, 0.62, 0.04);
+    let suit_style = solid(suit, skin.rough, skin.metal);
+    let suit_rib = solid(suit_shadow, (skin.rough + 0.08).min(0.95), skin.metal * 0.85);
     let trim_style = DrawStyle { mat: MaterialId::PropMetal, tint: dark_trim, rough: 0.55, metal: 0.30, ..Default::default() };
     let brass_style = DrawStyle { mat: MaterialId::PropMetal, tint: brass_col, rough: 0.28, metal: 0.90, ..Default::default() };
     let rubber_style = solid(rubber_col, 0.72, 0.08);
@@ -486,8 +576,8 @@ pub unsafe fn draw_hazmat_player_ex(
             &rig.head.mul(trs([0.0, 0.06, -0.105], 0.0, 0.0, 0.0, [0.245, 0.195, 0.135])),
             DrawStyle {
                 tint: [0.05, 0.08, 0.11],
-                emissive: [0.96, 0.72, 0.36],
-                emissive_strength: 0.20,
+                emissive: skin.visor_glow,
+                emissive_strength: skin.visor_strength,
                 rough: 0.07,
                 metal: 0.88,
                 ..Default::default()

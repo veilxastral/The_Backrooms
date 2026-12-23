@@ -181,7 +181,7 @@ jobs:
               b"Lcom/liminal/backrooms/NativeBridge;",
               b"nativeApplyCosmetics",
               b"backrooms_liminal_profile_v1",
-              b"Yellow Halls",
+              b"YELLOW HALLS",
           ]
           missing = [r.decode() for r in required if r not in blob]
           print(f"DEX files: {dex_names} ({len(blob)} bytes total)")

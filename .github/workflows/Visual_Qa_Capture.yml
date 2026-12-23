@@ -27,6 +27,196 @@ jobs:
           gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n the-backrooms-release-apk -D qa_apk
           ls -la qa_apk/
 
+      - name: Write emulator QA driver scripts
+        run: |
+          cat <<'PY' > qa_capture.py
+          import re
+          import subprocess
+          import time
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          OUT = Path("qa_shots")
+          OUT.mkdir(exist_ok=True)
+
+
+          def adb(*args, check=False):
+              return subprocess.run(
+                  ["adb", *args],
+                  capture_output=True,
+                  text=True,
+                  check=check,
+              )
+
+
+          def shot(name):
+              p = subprocess.run(
+                  ["adb", "exec-out", "screencap", "-p"],
+                  capture_output=True,
+                  check=True,
+              )
+              (OUT / name).write_bytes(p.stdout)
+              print(f"Captured {name} ({len(p.stdout)} bytes)", flush=True)
+
+
+          def dump_nodes(retries=4):
+              for attempt in range(1, retries + 1):
+                  adb("shell", "rm", "-f", "/sdcard/ui.xml")
+                  r = adb("shell", "uiautomator", "dump", "--compressed", "/sdcard/ui.xml")
+                  xml_txt = adb("shell", "cat", "/sdcard/ui.xml").stdout
+                  if "<hierarchy" in xml_txt:
+                      xml_txt = xml_txt[xml_txt.index("<hierarchy"):]
+                      try:
+                          root = ET.fromstring(xml_txt)
+                      except ET.ParseError:
+                          root = None
+                      if root is not None:
+                          nodes = []
+                          for el in root.iter("node"):
+                              text = (el.attrib.get("text") or "").strip()
+                              desc = (el.attrib.get("content-desc") or "").strip()
+                              bounds = el.attrib.get("bounds") or ""
+                              m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+                              if m:
+                                  x1, y1, x2, y2 = map(int, m.groups())
+                                  nodes.append(
+                                      (text, desc, (x1 + x2) // 2, (y1 + y2) // 2, x2 - x1, y2 - y1)
+                                  )
+                          if nodes:
+                              return nodes
+                  print(
+                      f"WARN: uiautomator dump attempt {attempt} failed: {(r.stdout + r.stderr).strip()}",
+                      flush=True,
+                  )
+                  time.sleep(1.5)
+              return []
+
+
+          def tap_matching(patterns, wait=2.2, label=""):
+              nodes = dump_nodes()
+              for pat in patterns:
+                  rx = re.compile(pat, re.IGNORECASE)
+                  for text, desc, cx, cy, w, h in nodes:
+                      hay = f"{text} {desc}".strip()
+                      if hay and rx.search(hay) and w > 0 and h > 0:
+                          print(f"Tap [{label}] matched '{hay}' at ({cx},{cy}) [{w}x{h}]", flush=True)
+                          adb("shell", "input", "tap", str(cx), str(cy))
+                          time.sleep(wait)
+                          return True
+              print(f"WARN: No UI node matched {patterns} for [{label}]", flush=True)
+              print(
+                  "Visible nodes:",
+                  [f"{n[0]}|{n[1]}" for n in nodes if (n[0] or n[1])][:35],
+                  flush=True,
+              )
+              return False
+
+
+          def key_back(wait=1.5):
+              adb("shell", "input", "keyevent", "4")
+              time.sleep(wait)
+
+
+          # 01: Main Menu (live 3D camera + Compose overlay)
+          shot("01_main_menu.png")
+          main_nodes = dump_nodes()
+          (OUT / "ui_tree_main_menu.txt").write_text(
+              "\n".join(
+                  f"{t!r} | {d!r} | ({cx},{cy}) {w}x{h}"
+                  for t, d, cx, cy, w, h in main_nodes
+                  if t or d
+              ),
+              encoding="utf-8",
+          )
+          print(f"Main menu labeled nodes: {sum(1 for n in main_nodes if n[0] or n[1])}", flush=True)
+
+          # 02: Settings Dialog
+          if tap_matching([r"\bSETTINGS\b", r"\bAYARLAR\b"], wait=2.0, label="settings"):
+              shot("02_settings.png")
+              tap_matching([r"^CLOSE$", r"^KAPAT$"], wait=1.5, label="close_settings") or key_back()
+
+          # 03: Field Guide
+          if tap_matching([r"\bFIELD GUIDE\b", r"\bREHBER\b", r"\bGUIDE\b"], wait=2.0, label="guide"):
+              shot("03_guide.png")
+              tap_matching([r"^CLOSE$", r"^KAPAT$"], wait=1.5, label="close_guide") or key_back()
+
+          # 04..07: Profile Hub Tabs (Profile / Shop / Wardrobe / Battle Pass)
+          opened_hub = tap_matching(
+              [r"^SHOP$", r"^MAĞAZA$", r"^WARDROBE$", r"^DOLABIM$", r"LV\s+\d+", r"\bBP\b"],
+              wait=2.4,
+              label="open_hub",
+          )
+          if opened_hub:
+              if tap_matching([r"^PROFILE$", r"^PROFİL$"], wait=1.8, label="tab_profile"):
+                  shot("04_profile_tab.png")
+              else:
+                  shot("04_hub_initial.png")
+              if tap_matching([r"^SHOP$", r"^MAĞAZA$"], wait=1.8, label="tab_shop"):
+                  shot("05_shop_tab.png")
+              if tap_matching([r"^WARDROBE$", r"^DOLABIM$"], wait=1.8, label="tab_wardrobe"):
+                  shot("06_wardrobe_tab.png")
+              if tap_matching([r"BATTLE PASS", r"SAVAŞ BİLETİ"], wait=1.8, label="tab_battle_pass"):
+                  shot("07_battle_pass_tab.png")
+              tap_matching([r"^CLOSE$", r"^KAPAT$"], wait=1.5, label="close_hub") or key_back()
+
+          # 08: Online Lobby / Server Browser
+          if tap_matching([r"ONLINE LOBBY", r"ÇEVRİMİÇİ", r"\bONLINE\b"], wait=2.2, label="online_lobby"):
+              shot("08_online_lobby.png")
+              tap_matching([r"^BACK$", r"^GERİ$", r"^CLOSE$", r"^KAPAT$"], wait=1.5, label="close_online") or key_back()
+
+          # 09: Solo Setup Sheet / Level Picker
+          if tap_matching([r"SOLO EXPEDITION", r"SOLO KEŞİF", r"\bSOLO\b"], wait=2.2, label="solo_setup"):
+              shot("09_solo_setup.png")
+              if tap_matching(
+                  [r"^LAUNCH$", r"^BAŞLAT$", r"^DEPLOY$", r"KEŞFE BAŞLA", r"\bSTART\b"],
+                  wait=6.0,
+                  label="start_solo",
+              ):
+                  shot("10_gameplay_hud.png")
+                  # Wait briefly and capture second frame to confirm stability
+                  time.sleep(2.0)
+                  shot("11_gameplay_hud_t2.png")
+          PY
+
+          cat <<'SH' > qa_run.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          APK="$(ls qa_apk/*.apk | head -n 1)"
+          if [[ -z "$APK" || ! -f "$APK" ]]; then
+            echo "::error::No APK found in qa_apk/"
+            exit 1
+          fi
+
+          echo "Installing $APK ..."
+          adb wait-for-device
+          adb shell input keyevent 82 || true
+          adb shell wm size || true
+          adb shell wm density || true
+          adb install -r "$APK"
+          adb logcat -c
+          adb shell am start -W -n com.the.backrooms/com.liminal.backrooms.MainActivity
+          sleep 8
+
+          CAPTURE_RC=0
+          python3 qa_capture.py || CAPTURE_RC=$?
+
+          echo "=== Capturing logcat diagnostics ==="
+          adb logcat -d -v time > qa_shots/logcat_full.txt || true
+          grep -E "(FATAL EXCEPTION|AndroidRuntime|UnsatisfiedLinkError|ClassNotFoundException|SIGSEGV|SIGABRT|backrooms|Backrooms|NativeBridge)" qa_shots/logcat_full.txt | head -n 160 > qa_shots/logcat_summary.txt || true
+          echo "--- logcat_summary.txt ---"
+          cat qa_shots/logcat_summary.txt || true
+          echo "--- qa_shots/ ---"
+          ls -la qa_shots/
+
+          if grep -qE "(FATAL EXCEPTION|UnsatisfiedLinkError|ClassNotFoundException|SIGSEGV|SIGABRT)" qa_shots/logcat_summary.txt; then
+            echo "::error::Crash detected in emulator logcat!"
+            exit 1
+          fi
+          exit "$CAPTURE_RC"
+          SH
+          chmod +x qa_run.sh
+
       - name: Enable KVM permissions for hardware-accelerated emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -46,119 +236,7 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
-          script: |
-            set -e
-            APK="$(ls qa_apk/*.apk | head -n 1)"
-            echo "Installing $APK ..."
-            adb wait-for-device
-            adb shell input keyevent 82 || true
-            adb install -r "$APK"
-            adb logcat -c
-            adb shell am start -W -n com.the.backrooms/com.liminal.backrooms.MainActivity
-            sleep 6
-
-            python3 - <<'PY'
-            import re, subprocess, time, xml.etree.ElementTree as ET
-            from pathlib import Path
-
-            OUT = Path("qa_shots")
-            OUT.mkdir(exist_ok=True)
-
-            def adb(*args, check=False):
-                return subprocess.run(["adb", *args], capture_output=True, text=True, check=check)
-
-            def shot(name):
-                p = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, check=True)
-                (OUT / name).write_bytes(p.stdout)
-                print(f"Captured {name} ({len(p.stdout)} bytes)")
-
-            def dump_nodes():
-                adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-                xml_txt = adb("shell", "cat", "/sdcard/ui.xml").stdout
-                if "<hierarchy" not in xml_txt:
-                    return []
-                xml_txt = xml_txt[xml_txt.index("<hierarchy"):]
-                try:
-                    root = ET.fromstring(xml_txt)
-                except ET.ParseError:
-                    return []
-                nodes = []
-                for el in root.iter("node"):
-                    text = (el.attrib.get("text") or "").strip()
-                    desc = (el.attrib.get("content-desc") or "").strip()
-                    bounds = el.attrib.get("bounds") or ""
-                    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
-                    if m:
-                        x1, y1, x2, y2 = map(int, m.groups())
-                        nodes.append((text, desc, (x1 + x2) // 2, (y1 + y2) // 2, x2 - x1, y2 - y1))
-                return nodes
-
-            def tap_matching(patterns, wait=2.2, label=""):
-                nodes = dump_nodes()
-                for pat in patterns:
-                    rx = re.compile(pat, re.IGNORECASE)
-                    for text, desc, cx, cy, w, h in nodes:
-                        hay = f"{text} {desc}".strip()
-                        if hay and rx.search(hay) and w > 0 and h > 0:
-                            print(f"Tap [{label}] matched '{hay}' at ({cx},{cy})")
-                            adb("shell", "input", "tap", str(cx), str(cy))
-                            time.sleep(wait)
-                            return True
-                print(f"WARN: No UI node matched {patterns} for [{label}]")
-                print("Visible nodes:", [n[0] or n[1] for n in nodes if (n[0] or n[1])][:30])
-                return False
-
-            def key_back(wait=1.5):
-                adb("shell", "input", "keyevent", "4")
-                time.sleep(wait)
-
-            # 01: Main Menu (live 3D camera + Compose overlay)
-            shot("01_main_menu.png")
-            main_nodes = dump_nodes()
-            (OUT / "ui_tree_main_menu.txt").write_text(
-                "\n".join(f"{t!r} | {d!r} | ({cx},{cy}) {w}x{h}" for t, d, cx, cy, w, h in main_nodes if t or d),
-                encoding="utf-8",
-            )
-
-            # 02: Settings Dialog
-            if tap_matching([r"\bAYARLAR\b", r"\bSETTINGS\b"], wait=2.0, label="settings"):
-                shot("02_settings.png")
-                tap_matching([r"\bKAPAT\b", r"\bCLOSE\b"], wait=1.5, label="close_settings") or key_back()
-
-            # 03: Field Guide
-            if tap_matching([r"\bREHBER\b", r"\bGUIDE\b"], wait=2.0, label="guide"):
-                shot("03_guide.png")
-                tap_matching([r"\bKAPAT\b", r"\bCLOSE\b"], wait=1.5, label="close_guide") or key_back()
-
-            # 04..07: Profile Hub Tabs (Profile / Shop / Wardrobe / Battle Pass)
-            opened_hub = tap_matching([r"\bMAĞAZA\b", r"\bSHOP\b", r"LV\s+\d+", r"\bBP\b"], wait=2.5, label="open_hub")
-            if opened_hub:
-                tap_matching([r"^PROFİL$", r"^PROFILE$"], wait=1.8, label="tab_profile")
-                shot("04_profile_tab.png")
-                if tap_matching([r"^MAĞAZA$", r"^SHOP$"], wait=1.8, label="tab_shop"):
-                    shot("05_shop_tab.png")
-                if tap_matching([r"^DOLABIM$", r"^WARDROBE$"], wait=1.8, label="tab_wardrobe"):
-                    shot("06_wardrobe_tab.png")
-                if tap_matching([r"SAVAŞ BİLETİ", r"BATTLE PASS"], wait=1.8, label="tab_battle_pass"):
-                    shot("07_battle_pass_tab.png")
-                tap_matching([r"\bKAPAT\b", r"\bCLOSE\b"], wait=1.5, label="close_hub") or key_back()
-
-            # 08: Solo Setup Sheet / Level Picker
-            if tap_matching([r"SOLO"], wait=2.0, label="solo_setup"):
-                shot("08_solo_setup.png")
-                if tap_matching([r"KEŞFE BAŞLA", r"START", r"PLAY"], wait=5.0, label="start_solo"):
-                    shot("09_gameplay_hud.png")
-            PY
-
-            echo "=== Capturing logcat diagnostics ==="
-            adb logcat -d -v time > qa_shots/logcat_full.txt
-            grep -E "(FATAL EXCEPTION|AndroidRuntime|UnsatisfiedLinkError|ClassNotFoundException|SIGSEGV|SIGABRT|backrooms|Backrooms|NativeBridge)" qa_shots/logcat_full.txt | head -n 120 > qa_shots/logcat_summary.txt || true
-            cat qa_shots/logcat_summary.txt || true
-            ls -la qa_shots/
-            if grep -qE "(FATAL EXCEPTION|UnsatisfiedLinkError|ClassNotFoundException|SIGSEGV|SIGABRT)" qa_shots/logcat_summary.txt; then
-              echo "::error::Crash detected in emulator logcat!"
-              exit 1
-            fi
+          script: bash qa_run.sh
 
       - name: Upload UI QA screenshots & logs
         if: always()

@@ -76,6 +76,8 @@ fn run_network_loop(
     rx: Receiver<ClientMsg>,
     stop: Arc<AtomicBool>,
 ) {
+    // Keep `ring` for Android NDK cross-builds without requiring cmake/nasm; migrate to aws-lc-rs later for PQ TLS.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let mut reconnect_token: Option<String> = None;
     let start_epoch = Instant::now();

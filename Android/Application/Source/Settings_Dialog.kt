@@ -65,10 +65,12 @@ fun SettingsDialog(
     val s = LocalAppStrings.current
     val context = LocalContext.current
     val openUrl: (String) -> Unit = { url ->
-        runCatching {
+        try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
+        } catch (_: Throwable) {
+            // No handler available for external link
         }
     }
     var quality by remember { mutableIntStateOf(initial.qualityLevel) }

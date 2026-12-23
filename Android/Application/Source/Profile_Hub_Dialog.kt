@@ -30,7 +30,7 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ShoppingBag
@@ -509,7 +509,7 @@ private fun ProfileTabContent(
                         )
                         TacticalButton(
                             text = s.googleSignOut,
-                            icon = Icons.Rounded.Logout,
+                            icon = Icons.AutoMirrored.Rounded.Logout,
                             accent = LiminalColors.HazardOrange,
                             height = 34.dp,
                             onClick = {

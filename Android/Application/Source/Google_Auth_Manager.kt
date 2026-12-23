@@ -50,8 +50,8 @@ object GoogleAuthManager {
             val cred = response.credential
             if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val googleCred = GoogleIdTokenCredential.createFrom(cred.data)
-                val email = extractJwtClaim(googleCred.idToken, "email").ifBlank { googleCred.id }
-                val sub = extractJwtClaim(googleCred.idToken, "sub").ifBlank { googleCred.id }
+                val email = extractJwtClaim(googleCred.idToken, "email").ifBlank { googleCred.email.orEmpty() }
+                val sub = extractJwtClaim(googleCred.idToken, "sub").ifBlank { googleCred.uniqueId }
                 val displayName = googleCred.displayName
                     ?.takeIf { it.isNotBlank() }
                     ?: email.substringBefore("@").take(16)
@@ -80,9 +80,11 @@ object GoogleAuthManager {
     }
 
     suspend fun signOut(context: Context) {
-        runCatching {
+        try {
             val manager = CredentialManager.create(context)
             manager.clearCredentialState(ClearCredentialStateRequest())
+        } catch (_: Throwable) {
+            // Best-effort clear of cached credential state
         }
     }
 

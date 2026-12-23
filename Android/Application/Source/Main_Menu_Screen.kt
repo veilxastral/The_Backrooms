@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -67,6 +69,7 @@ import com.liminal.backrooms.HazmatSwatch
 import com.liminal.backrooms.LocalAppStrings
 import com.liminal.backrooms.NativeBridge
 import com.liminal.backrooms.PlayerProfileState
+import java.util.Locale
 import kotlin.random.Random
 
 @Composable
@@ -114,8 +117,13 @@ fun MainMenuScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(LiminalColors.ObsidianGlassStrong)
+                        .border(0.8.dp, LiminalColors.HairlineSubtle, RoundedCornerShape(3.dp))
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     RecIndicator(label = s.recLabel, timeSec = 0f)
                     Text(
@@ -123,7 +131,7 @@ fun MainMenuScreen(
                         fontFamily = MonoFamily,
                         fontSize = 10.sp,
                         letterSpacing = 1.2.sp,
-                        color = LiminalColors.BoneFaint
+                        color = LiminalColors.BoneMuted
                     )
                 }
                 Row(
@@ -315,7 +323,7 @@ fun MainMenuScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${s.visorLabel}: ${s.colorNames.getOrElse(settings.colorIdx) { "" }.uppercase()}",
+                                    text = "${s.visorLabel}: ${s.colorNames.getOrElse(settings.colorIdx) { "" }.uppercase(if (settings.lang == AppLang.TR) Locale.forLanguageTag("tr-TR") else Locale.ROOT)}",
                                     fontFamily = MonoFamily,
                                     fontSize = 8.5.sp,
                                     letterSpacing = 0.8.sp,
@@ -335,7 +343,7 @@ fun MainMenuScreen(
 
                 // Right Action Deck
                 Column(
-                    modifier = Modifier.width(336.dp),
+                    modifier = Modifier.width(376.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     MenuActionCard(
@@ -383,24 +391,36 @@ fun MainMenuScreen(
                             text = s.tabShop,
                             icon = Icons.Rounded.ShoppingBag,
                             accent = LiminalColors.AmberPhosphor,
-                            height = 38.dp,
-                            modifier = Modifier.weight(1f),
+                            height = 40.dp,
+                            fontSize = 10.5.sp,
+                            horizontalPadding = 8.dp,
+                            letterSpacing = 0.6.sp,
+                            iconSize = 14.dp,
+                            modifier = Modifier.weight(0.92f),
                             onClick = { onOpenProfileHub(ProfileHubTab.SHOP) }
                         )
                         TacticalButton(
                             text = s.tabWardrobe,
                             icon = Icons.Rounded.Style,
                             accent = LiminalColors.SignalGreen,
-                            height = 38.dp,
-                            modifier = Modifier.weight(1f),
+                            height = 40.dp,
+                            fontSize = 10.5.sp,
+                            horizontalPadding = 8.dp,
+                            letterSpacing = 0.6.sp,
+                            iconSize = 14.dp,
+                            modifier = Modifier.weight(1.0f),
                             onClick = { onOpenProfileHub(ProfileHubTab.WARDROBE) }
                         )
                         TacticalButton(
                             text = s.tabBattlePass,
                             icon = Icons.Rounded.EmojiEvents,
                             accent = LiminalColors.PhosphorCyan,
-                            height = 38.dp,
-                            modifier = Modifier.weight(1f),
+                            height = 40.dp,
+                            fontSize = 10.5.sp,
+                            horizontalPadding = 8.dp,
+                            letterSpacing = 0.6.sp,
+                            iconSize = 14.dp,
+                            modifier = Modifier.weight(1.32f),
                             onClick = { onOpenProfileHub(ProfileHubTab.BATTLE_PASS) }
                         )
                     }
@@ -562,19 +582,23 @@ private fun SoloConfigDialog(
             .fillMaxSize()
             .background(Color(0xA6050704))
             .clickable(onClick = onDismiss)
-            .padding(20.dp),
+            .safeDrawingPadding()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         TacticalPanel(
             modifier = Modifier
                 .width(560.dp)
+                .fillMaxHeight(0.94f)
                 .clickable(enabled = false) {},
             backgroundColor = LiminalColors.ObsidianPanel,
             borderColor = LiminalColors.AmberPhosphor.copy(alpha = 0.7f)
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -589,87 +613,103 @@ private fun SoloConfigDialog(
                         letterSpacing = 1.6.sp,
                         color = LiminalColors.AmberPhosphor
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = s.close,
-                        tint = LiminalColors.BoneMuted,
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clickable(onClick = onDismiss)
-                    )
-                }
-                HazardStripeBar(height = 3.dp)
-
-                // Mode
-                Text(s.modeLabel, fontFamily = MonoFamily, fontSize = 9.5.sp, color = LiminalColors.BoneMuted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TacticalChip(s.modeEscape, selected = mode == GameModeOpt.ESCAPE_FUSES, onClick = { mode = GameModeOpt.ESCAPE_FUSES }, modifier = Modifier.weight(1f))
-                    TacticalChip(s.modeEndless, selected = mode == GameModeOpt.ENDLESS, onClick = { mode = GameModeOpt.ENDLESS }, modifier = Modifier.weight(1f))
-                }
-
-                // Difficulty
-                Text(s.difficultyLabel, fontFamily = MonoFamily, fontSize = 9.5.sp, color = LiminalColors.BoneMuted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TacticalChip(s.diffExplorer, selected = diff == DifficultyOpt.EXPLORER, onClick = { diff = DifficultyOpt.EXPLORER }, accent = LiminalColors.PhosphorCyan, modifier = Modifier.weight(1f))
-                    TacticalChip(s.diffNormal, selected = diff == DifficultyOpt.NORMAL, onClick = { diff = DifficultyOpt.NORMAL }, accent = LiminalColors.AmberPhosphor, modifier = Modifier.weight(1f))
-                    TacticalChip(s.diffNightmare, selected = diff == DifficultyOpt.NIGHTMARE, onClick = { diff = DifficultyOpt.NIGHTMARE }, accent = LiminalColors.EmergencyCrimson, modifier = Modifier.weight(1f))
-                }
-
-                // 25 Canonical Levels Selector (with full rule preview!)
-                Text(s.biomeLabel, fontFamily = MonoFamily, fontSize = 9.5.sp, color = LiminalColors.BoneMuted)
-                LevelSelectorButton(
-                    selected = biome,
-                    onClick = { showLevelPicker = true }
-                )
-
-                // Seed
-                Text(s.seedLabel, fontFamily = MonoFamily, fontSize = 9.5.sp, color = LiminalColors.BoneMuted)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(34.dp)
+                            .size(34.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(Color(0x880B0D09))
-                            .border(1.dp, LiminalColors.HairlineSubtle, RoundedCornerShape(3.dp))
-                            .padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.CenterStart
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
                     ) {
-                        BasicTextField(
-                            value = seedText,
-                            onValueChange = { raw ->
-                                val filtered = raw.filter { it.isDigit() }.take(14)
-                                seedText = filtered
-                                seed = filtered.toLongOrNull()?.coerceAtLeast(1L) ?: 1L
-                            },
-                            singleLine = true,
-                            cursorBrush = SolidColor(LiminalColors.AmberPhosphor),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            textStyle = TextStyle(
-                                fontFamily = MonoFamily,
-                                fontSize = 12.sp,
-                                color = LiminalColors.BoneWhite,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = s.close,
+                            tint = LiminalColors.BoneMuted,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    TacticalButton(
-                        text = s.randomSeed,
-                        icon = Icons.Rounded.Shuffle,
-                        height = 34.dp,
-                        onClick = {
-                            val next = Random.nextLong(100_000L, 9_999_999_999L)
-                            seed = next
-                            seedText = next.toString()
-                        }
+                }
+                HazardStripeBar(height = 2.dp)
+
+                // Scrollable options body so the Launch footer always stays visible on landscape phones
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Mode
+                    Text(s.modeLabel, fontFamily = MonoFamily, fontSize = 9.5.sp, color = LiminalColors.BoneMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TacticalChip(s.modeEscape, selected = mode == GameModeOpt.ESCAPE_FUSES, onClick = { mode = GameModeOpt.ESCAPE_FUSES }, modifier = Modifier.weight(1f))
+                        TacticalChip(s.modeEndless, selected = mode == GameModeOpt.ENDLESS, onClick = { mode = GameModeOpt.ENDLESS }, modifier = Modifier.weight(1f))
+                    }
+
+                    // Difficulty
+                    Text(s.difficultyLabel, fontFamily = MonoFamily, fontSize = 9.5.sp, color = LiminalColors.BoneMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TacticalChip(s.diffExplorer, selected = diff == DifficultyOpt.EXPLORER, onClick = { diff = DifficultyOpt.EXPLORER }, accent = LiminalColors.PhosphorCyan, modifier = Modifier.weight(1f))
+                        TacticalChip(s.diffNormal, selected = diff == DifficultyOpt.NORMAL, onClick = { diff = DifficultyOpt.NORMAL }, accent = LiminalColors.AmberPhosphor, modifier = Modifier.weight(1f))
+                        TacticalChip(s.diffNightmare, selected = diff == DifficultyOpt.NIGHTMARE, onClick = { diff = DifficultyOpt.NIGHTMARE }, accent = LiminalColors.EmergencyCrimson, modifier = Modifier.weight(1f))
+                    }
+
+                    // 25 Canonical Levels Selector (with full rule preview!)
+                    Text(s.biomeLabel, fontFamily = MonoFamily, fontSize = 9.5.sp, color = LiminalColors.BoneMuted)
+                    LevelSelectorButton(
+                        selected = biome,
+                        onClick = { showLevelPicker = true }
                     )
+
+                    // Seed
+                    Text(s.seedLabel, fontFamily = MonoFamily, fontSize = 9.5.sp, color = LiminalColors.BoneMuted)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(Color(0x880B0D09))
+                                .border(1.dp, LiminalColors.HairlineSubtle, RoundedCornerShape(3.dp))
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            BasicTextField(
+                                value = seedText,
+                                onValueChange = { raw ->
+                                    val filtered = raw.filter { it.isDigit() }.take(14)
+                                    seedText = filtered
+                                    seed = filtered.toLongOrNull()?.coerceAtLeast(1L) ?: 1L
+                                },
+                                singleLine = true,
+                                cursorBrush = SolidColor(LiminalColors.AmberPhosphor),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = TextStyle(
+                                    fontFamily = MonoFamily,
+                                    fontSize = 12.sp,
+                                    color = LiminalColors.BoneWhite,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        TacticalButton(
+                            text = s.randomSeed,
+                            icon = Icons.Rounded.Shuffle,
+                            height = 32.dp,
+                            onClick = {
+                                val next = Random.nextLong(100_000L, 9_999_999_999L)
+                                seed = next
+                                seedText = next.toString()
+                            }
+                        )
+                    }
                 }
 
+                // Sticky Launch Footer
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End

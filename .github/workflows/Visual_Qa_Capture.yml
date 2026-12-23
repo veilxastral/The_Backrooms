@@ -162,50 +162,56 @@ jobs:
           )
           print(f"Main menu labeled nodes: {sum(1 for n in main_nodes if n[0] or n[1])}", flush=True)
 
+          def wait_and_shot(name, settle=2.5):
+              time.sleep(settle)
+              dump_nodes(retries=2)
+              time.sleep(1.2)
+              shot(name)
+
           # 02: Settings Dialog
-          if tap_matching([r"\bAYARLAR\b", r"\bSETTINGS\b"], wait=2.0, label="settings"):
-              shot("02_settings.png")
-              tap_matching([r"^KAPAT$", r"^CLOSE$"], wait=1.5, label="close_settings") or key_back()
+          if tap_matching([r"\bAYARLAR\b", r"\bSETTINGS\b"], wait=3.5, label="settings"):
+              wait_and_shot("02_settings.png", settle=1.5)
+              tap_matching([r"^KAPAT$", r"^CLOSE$"], wait=2.5, label="close_settings") or key_back(2.0)
 
           # 03: Field Guide
-          if tap_matching([r"\bREHBER\b", r"\bFIELD GUIDE\b", r"\bGUIDE\b"], wait=2.0, label="guide"):
-              shot("03_guide.png")
-              tap_matching([r"^KAPAT$", r"^CLOSE$"], wait=1.5, label="close_guide") or key_back()
+          if tap_matching([r"\bREHBER\b", r"\bFIELD GUIDE\b", r"\bGUIDE\b"], wait=3.5, label="guide"):
+              wait_and_shot("03_guide.png", settle=1.5)
+              tap_matching([r"^KAPAT$", r"^CLOSE$"], wait=2.5, label="close_guide") or key_back(2.0)
 
-          # 04..07: Profile Hub Tabs (Profile / Shop / Wardrobe / Battle Pass)
+          # 04..07: Profile Hub Tabs (open directly onto PROFILE via LV pill)
           opened_hub = tap_matching(
-              [r"^MAĞAZA$", r"^SHOP$", r"^DOLABIM$", r"^WARDROBE$", r"LV\s+\d+", r"\bBP\b"],
-              wait=2.4,
+              [r"LV\s+\d+", r"\bBP\b", r"^MAĞAZA$", r"^SHOP$"],
+              wait=3.5,
               label="open_hub",
           )
           if opened_hub:
-              if tap_matching([r"^PROFİL$", r"^PROFILE$"], wait=1.8, label="tab_profile"):
-                  shot("04_profile_tab.png")
+              if tap_matching([r"^PROFİL$", r"^PROFILE$"], wait=2.8, label="tab_profile"):
+                  wait_and_shot("04_profile_tab.png", settle=1.5)
               else:
-                  shot("04_hub_initial.png")
-              if tap_matching([r"^MAĞAZA$", r"^SHOP$"], wait=1.8, label="tab_shop"):
-                  shot("05_shop_tab.png")
-              if tap_matching([r"^DOLABIM$", r"^WARDROBE$"], wait=1.8, label="tab_wardrobe"):
-                  shot("06_wardrobe_tab.png")
-              if tap_matching([r"SAVAŞ BİLETİ", r"BATTLE PASS"], wait=1.8, label="tab_battle_pass"):
-                  shot("07_battle_pass_tab.png")
-              tap_matching([r"^KAPAT$", r"^CLOSE$"], wait=1.5, label="close_hub") or key_back()
+                  wait_and_shot("04_hub_initial.png", settle=1.5)
+              if tap_matching([r"^MAĞAZA$", r"^SHOP$"], wait=2.8, label="tab_shop"):
+                  wait_and_shot("05_shop_tab.png", settle=1.5)
+              if tap_matching([r"^DOLABIM$", r"^WARDROBE$"], wait=2.8, label="tab_wardrobe"):
+                  wait_and_shot("06_wardrobe_tab.png", settle=1.5)
+              if tap_matching([r"SAVAŞ BİLETİ", r"BATTLE PASS"], wait=2.8, label="tab_battle_pass"):
+                  wait_and_shot("07_battle_pass_tab.png", settle=1.5)
+              tap_matching([r"^KAPAT$", r"^CLOSE$"], wait=2.5, label="close_hub") or key_back(2.0)
 
           # 08: Online Lobby / Server Browser
-          if tap_matching([r"ÇEVRİMİÇİ", r"ONLINE LOBBY", r"\bONLINE\b"], wait=2.4, label="online_lobby"):
-              shot("08_online_lobby.png")
-              tap_matching([r"^GERİ$", r"^BACK$", r"^KAPAT$", r"^CLOSE$"], wait=1.5, label="close_online") or key_back()
+          if tap_matching([r"ONLİNE LOBİ", r"ÇEVRİMİÇİ", r"ONLINE LOBBY", r"\bONLINE\b"], wait=3.5, label="online_lobby"):
+              wait_and_shot("08_online_lobby.png", settle=1.5)
+              tap_matching([r"^GERİ$", r"^BACK$", r"^KAPAT$", r"^CLOSE$"], wait=2.5, label="close_online") or key_back(2.0)
 
-          # 09: Solo Setup Sheet / Level Picker
-          if tap_matching([r"SOLO KEŞİF", r"SOLO EXPEDITION", r"\bSOLO\b"], wait=2.2, label="solo_setup"):
-              shot("09_solo_setup.png")
+          # 09: Solo Setup Sheet & Live Gameplay HUD
+          if tap_matching([r"SOLO KEŞİF", r"SOLO EXPEDITION", r"\bSOLO\b"], wait=3.5, label="solo_setup"):
+              wait_and_shot("09_solo_setup.png", settle=1.5)
               if tap_matching(
                   [r"^BAŞLAT$", r"^LAUNCH$", r"KEŞFE BAŞLA", r"^DEPLOY$", r"\bSTART\b"],
-                  wait=6.5,
+                  wait=8.0,
                   label="start_solo",
               ):
-                  shot("10_gameplay_hud.png")
-                  time.sleep(2.0)
+                  wait_and_shot("10_gameplay_hud.png", settle=2.0)
+                  time.sleep(2.5)
                   shot("11_gameplay_hud_t2.png")
           PY
 

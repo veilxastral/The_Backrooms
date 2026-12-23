@@ -210,15 +210,15 @@ fun ServerBrowserScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = s.serverUrlLabel,
                         fontFamily = MonoFamily,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.sp,
+                        fontSize = 8.5.sp,
+                        letterSpacing = 0.6.sp,
                         color = LiminalColors.BoneMuted
                     )
                     Box(
@@ -238,7 +238,7 @@ fun ServerBrowserScreen(
                             cursorBrush = SolidColor(LiminalColors.PhosphorCyan),
                             textStyle = TextStyle(
                                 fontFamily = MonoFamily,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 color = LiminalColors.BoneWhite
                             ),
                             modifier = Modifier.fillMaxWidth()

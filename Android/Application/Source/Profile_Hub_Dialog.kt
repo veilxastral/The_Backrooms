@@ -110,13 +110,13 @@ fun ProfileHubDialog(
             .background(Color(0xB8040604))
             .clickable(onClick = onDismiss)
             .safeDrawingPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         TacticalPanel(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.92f)
+                .fillMaxWidth(0.96f)
+                .fillMaxHeight(0.96f)
                 .clickable(enabled = false) {},
             backgroundColor = LiminalColors.ObsidianPanel,
             borderColor = LiminalColors.AmberPhosphor.copy(alpha = 0.65f)
@@ -124,8 +124,8 @@ fun ProfileHubDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 // Header Strip
                 Row(
@@ -193,7 +193,7 @@ fun ProfileHubDialog(
                         }
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(38.dp)
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(Color(0x661C2017))
                                 .border(0.8.dp, LiminalColors.HairlineSubtle, RoundedCornerShape(3.dp))
@@ -204,7 +204,7 @@ fun ProfileHubDialog(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = s.close,
                                 tint = LiminalColors.BoneMuted,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
@@ -331,7 +331,7 @@ private fun HubTabChip(
     val shape = RoundedCornerShape(3.dp)
     Row(
         modifier = modifier
-            .height(40.dp)
+            .height(36.dp)
             .clip(shape)
             .background(if (selected) accent.copy(alpha = 0.22f) else Color(0x66121610))
             .border(1.dp, if (selected) accent else LiminalColors.HairlineSubtle, shape)
@@ -344,15 +344,15 @@ private fun HubTabChip(
             imageVector = icon,
             contentDescription = null,
             tint = if (selected) accent else LiminalColors.BoneMuted,
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(14.dp)
         )
         Spacer(Modifier.width(5.dp))
         Text(
             text = label,
             fontFamily = MonoFamily,
             fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold,
-            fontSize = 11.sp,
-            letterSpacing = 0.7.sp,
+            fontSize = 10.5.sp,
+            letterSpacing = 0.6.sp,
             color = if (selected) accent else LiminalColors.BoneMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -385,12 +385,12 @@ private fun ProfileTabContent(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Left Column: Banner Card + Google Account Auth
         Column(
             modifier = Modifier.weight(1.1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             // Equipped Banner Header
             Box(
@@ -399,14 +399,14 @@ private fun ProfileTabContent(
                     .clip(RoundedCornerShape(4.dp))
                     .background(Brush.horizontalGradient(listOf(banner.bgStart, banner.bgEnd)))
                     .border(1.dp, banner.accent.copy(alpha = 0.72f), RoundedCornerShape(4.dp))
-                    .padding(12.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    SuitEmblemCanvas(suit = suit, sizeDp = 50)
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    SuitEmblemCanvas(suit = suit, sizeDp = 42)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -416,7 +416,7 @@ private fun ProfileTabContent(
                                     profile.googleDisplayName else playerCallsign,
                                 fontFamily = MonoFamily,
                                 fontWeight = FontWeight.Black,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 color = LiminalColors.BoneWhite,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -427,16 +427,15 @@ private fun ProfileTabContent(
                             text = rankTitle,
                             fontFamily = MonoFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp,
-                            letterSpacing = 1.2.sp,
+                            fontSize = 9.sp,
+                            letterSpacing = 1.sp,
                             color = banner.accent
                         )
                         // XP Bar
-                        Spacer(Modifier.height(2.dp))
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(7.dp)
+                                .height(6.dp)
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(Color(0xAA080A07))
                                 .border(0.6.dp, banner.accent.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
@@ -468,8 +467,8 @@ private fun ProfileTabContent(
                 showCorners = false
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -692,11 +691,11 @@ private fun CareerTile(label: String, value: String, color: Color, modifier: Mod
             .clip(RoundedCornerShape(3.dp))
             .background(Color(0x99121610))
             .border(0.8.dp, color.copy(alpha = 0.35f), RoundedCornerShape(3.dp))
-            .padding(vertical = 8.dp, horizontal = 8.dp),
+            .padding(vertical = 5.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, fontFamily = MonoFamily, fontSize = 8.5.sp, color = LiminalColors.BoneMuted)
-        Text(value, fontFamily = MonoFamily, fontWeight = FontWeight.Black, fontSize = 14.sp, color = color, style = TnumStyle)
+        Text(label, fontFamily = MonoFamily, fontSize = 8.sp, color = LiminalColors.BoneMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, fontFamily = MonoFamily, fontWeight = FontWeight.Black, fontSize = 12.5.sp, color = color, style = TnumStyle)
     }
 }
 
@@ -898,7 +897,7 @@ private fun ShopItemCard(
     val shape = RoundedCornerShape(4.dp)
     Column(
         modifier = Modifier
-            .width(196.dp)
+            .width(186.dp)
             .clip(shape)
             .background(Color(0xC811150F))
             .border(
@@ -906,8 +905,8 @@ private fun ShopItemCard(
                 color = if (equipped) LiminalColors.SignalGreen else rarity.color.copy(alpha = 0.55f),
                 shape = shape
             )
-            .padding(9.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+            .padding(7.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -916,20 +915,20 @@ private fun ShopItemCard(
         ) {
             StatusPill(if (lang == AppLang.EN) rarity.labelEn else rarity.labelTr, rarity.color)
             if (equipped) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = LiminalColors.SignalGreen, modifier = Modifier.size(15.dp))
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = LiminalColors.SignalGreen, modifier = Modifier.size(14.dp))
             }
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .height(34.dp),
             contentAlignment = Alignment.Center
         ) { preview() }
         Text(
             text = name,
             fontFamily = MonoFamily,
             fontWeight = FontWeight.Black,
-            fontSize = 10.sp,
+            fontSize = 9.5.sp,
             color = LiminalColors.BoneWhite,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -937,11 +936,11 @@ private fun ShopItemCard(
         Text(
             text = desc,
             fontFamily = MonoFamily,
-            fontSize = 8.5.sp,
+            fontSize = 8.sp,
             color = LiminalColors.BoneMuted,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            lineHeight = 11.sp
+            lineHeight = 10.sp
         )
         val btnText = when {
             equipped -> if (lang == AppLang.EN) "EQUIPPED" else "KUŞANILDI"
@@ -958,7 +957,8 @@ private fun ShopItemCard(
             text = btnText,
             accent = btnColor,
             filled = owned && !equipped || (!owned && canAfford),
-            height = 29.dp,
+            height = 28.dp,
+            fontSize = 10.5.sp,
             modifier = Modifier.fillMaxWidth(),
             onClick = onAction
         )
@@ -977,7 +977,7 @@ private fun WardrobeTabContent(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         // Active Loadout Hero Preview Strip
         Row(
@@ -986,33 +986,33 @@ private fun WardrobeTabContent(
                 .clip(RoundedCornerShape(4.dp))
                 .background(Brush.horizontalGradient(listOf(profile.equippedBanner.bgStart, Color(0xCC0D110C))))
                 .border(1.dp, profile.equippedSuit.primary.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
-                .padding(10.dp),
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SuitEmblemCanvas(profile.equippedSuit, 48)
+            SuitEmblemCanvas(profile.equippedSuit, 38)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     if (lang == AppLang.EN) "ACTIVE LOADOUT" else "AKTİF EKİPMAN",
                     fontFamily = MonoFamily,
-                    fontSize = 8.5.sp,
+                    fontSize = 8.sp,
                     color = LiminalColors.AmberPhosphor
                 )
                 Text(
                     text = if (lang == AppLang.EN) profile.equippedSuit.nameEn else profile.equippedSuit.nameTr,
                     fontFamily = MonoFamily,
                     fontWeight = FontWeight.Black,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     color = LiminalColors.BoneWhite
                 )
                 Text(
                     text = if (lang == AppLang.EN) profile.equippedFootprint.nameEn else profile.equippedFootprint.nameTr,
                     fontFamily = MonoFamily,
-                    fontSize = 9.5.sp,
+                    fontSize = 9.sp,
                     color = profile.equippedFootprint.color
                 )
             }
-            FootprintPreviewStrip(profile.equippedFootprint, widthDp = 150, heightDp = 44)
+            FootprintPreviewStrip(profile.equippedFootprint, widthDp = 140, heightDp = 36)
         }
 
         // Suits

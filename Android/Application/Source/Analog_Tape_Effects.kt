@@ -318,7 +318,10 @@ fun TacticalButton(
     filled: Boolean = false,
     enabled: Boolean = true,
     height: Dp = 40.dp,
-    fontSize: TextUnit = 12.sp
+    fontSize: TextUnit = 12.sp,
+    horizontalPadding: Dp = 12.dp,
+    letterSpacing: TextUnit = 1.1.sp,
+    iconSize: Dp = 16.dp
 ) {
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
@@ -357,7 +360,7 @@ fun TacticalButton(
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -366,16 +369,16 @@ fun TacticalButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = fg,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(iconSize)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(if (iconSize < 15.dp) 4.dp else 6.dp))
         }
         Text(
             text = text,
             fontFamily = MonoFamily,
             fontWeight = FontWeight.Bold,
             fontSize = fontSize,
-            letterSpacing = 1.1.sp,
+            letterSpacing = letterSpacing,
             color = fg,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

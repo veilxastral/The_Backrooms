@@ -81,13 +81,13 @@ fun FieldGuideDialog(onDismiss: () -> Unit) {
             .fillMaxSize()
             .background(Color(0xA6050704))
             .clickable(onClick = onDismiss)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         TacticalPanel(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.92f)
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.96f)
                 .clickable(enabled = false) {},
             backgroundColor = LiminalColors.ObsidianPanel,
             borderColor = LiminalColors.PhosphorCyan.copy(alpha = 0.48f),
@@ -96,7 +96,7 @@ fun FieldGuideDialog(onDismiss: () -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(14.dp)
+                    .padding(11.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -122,7 +122,7 @@ fun FieldGuideDialog(onDismiss: () -> Unit) {
                     }
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(36.dp)
                             .clip(RoundedCornerShape(3.dp))
                             .border(1.dp, LiminalColors.HairlineSubtle, RoundedCornerShape(3.dp))
                             .clickable(onClick = onDismiss),
@@ -132,7 +132,7 @@ fun FieldGuideDialog(onDismiss: () -> Unit) {
                             imageVector = Icons.Rounded.Close,
                             contentDescription = s.close,
                             tint = LiminalColors.BoneMuted,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

@@ -171,6 +171,24 @@ jobs:
           APK="Android/Application/build/outputs/apk/release/Application-release.apk"
           "$BT/apksigner" verify --verbose "$APK"
           "$BT/zipalign" -c -P 16 -v 4 "$APK" | grep -E "libbackrooms\.so|Verification"
+          python3 -c '
+          import zipfile, sys
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              dex_names = sorted(n for n in z.namelist() if n.startswith("classes") and n.endswith(".dex"))
+              blob = b"".join(z.read(n) for n in dex_names)
+          required = [
+              b"Lcom/liminal/backrooms/MainActivity;",
+              b"Lcom/liminal/backrooms/NativeBridge;",
+              b"nativeApplyCosmetics",
+              b"Lcom/liminal/backrooms/GoogleAuthManager;",
+              b"Lcom/liminal/backrooms/ProfileHubDialogKt;",
+          ]
+          missing = [r.decode() for r in required if r not in blob]
+          print(f"DEX files: {dex_names} ({len(blob)} bytes total)")
+          if missing:
+              sys.exit(f"Missing expected symbols in APK DEX: {missing}")
+          print("DEX symbol check passed.")
+          ' "$APK"
           mkdir -p dist
           cp "$APK" dist/TheBackrooms-arm64-x86_64-release.apk
 

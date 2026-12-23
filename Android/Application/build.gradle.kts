@@ -26,7 +26,8 @@ android {
         getByName("main") {
             manifest.srcFile("AndroidManifest.xml")
             java.directories.clear()
-            java.directories.add("Source")
+            kotlin.directories.clear()
+            kotlin.directories.add("Source")
             res.directories.clear()
             res.directories.add("Resources")
             jniLibs.directories.clear()

@@ -92,7 +92,35 @@ jobs:
               return []
 
 
+          def dismiss_system_dialogs(max_rounds=5):
+              for rnd in range(1, max_rounds + 1):
+                  nodes = dump_nodes(retries=2)
+                  labels = [f"{n[0]}|{n[1]}" for n in nodes if (n[0] or n[1])]
+                  hit = False
+                  for pat, tag in [
+                      (r"^Got it$", "immersive_got_it"),
+                      (r"^OK$", "sys_ok"),
+                      (r"^Wait$", "anr_wait"),
+                      (r"^Allow$", "perm_allow"),
+                  ]:
+                      rx = re.compile(pat, re.IGNORECASE)
+                      for text, desc, cx, cy, w, h in nodes:
+                          hay = (text or desc).strip()
+                          if hay and rx.search(hay) and w > 0 and h > 0:
+                              print(f"Dismiss [{tag}] round {rnd}: '{hay}' at ({cx},{cy})", flush=True)
+                              adb("shell", "input", "tap", str(cx), str(cy))
+                              time.sleep(1.8)
+                              hit = True
+                              break
+                      if hit:
+                          break
+                  if not hit:
+                      print(f"System dialogs clear after round {rnd}. Visible: {labels[:12]}", flush=True)
+                      return
+
+
           def tap_matching(patterns, wait=2.2, label=""):
+              dismiss_system_dialogs(max_rounds=2)
               nodes = dump_nodes()
               for pat in patterns:
                   rx = re.compile(pat, re.IGNORECASE)
@@ -106,7 +134,7 @@ jobs:
               print(f"WARN: No UI node matched {patterns} for [{label}]", flush=True)
               print(
                   "Visible nodes:",
-                  [f"{n[0]}|{n[1]}" for n in nodes if (n[0] or n[1])][:35],
+                  [f"{n[0]}|{n[1]}" for n in nodes if (n[0] or n[1])][:40],
                   flush=True,
               )
               return False
@@ -116,6 +144,10 @@ jobs:
               adb("shell", "input", "keyevent", "4")
               time.sleep(wait)
 
+
+          # Clear any first-boot immersive prompt / NexusLauncher ANR dialog
+          dismiss_system_dialogs(max_rounds=6)
+          time.sleep(1.5)
 
           # 01: Main Menu (live 3D camera + Compose overlay)
           shot("01_main_menu.png")
@@ -131,49 +163,48 @@ jobs:
           print(f"Main menu labeled nodes: {sum(1 for n in main_nodes if n[0] or n[1])}", flush=True)
 
           # 02: Settings Dialog
-          if tap_matching([r"\bSETTINGS\b", r"\bAYARLAR\b"], wait=2.0, label="settings"):
+          if tap_matching([r"\bAYARLAR\b", r"\bSETTINGS\b"], wait=2.0, label="settings"):
               shot("02_settings.png")
-              tap_matching([r"^CLOSE$", r"^KAPAT$"], wait=1.5, label="close_settings") or key_back()
+              tap_matching([r"^KAPAT$", r"^CLOSE$"], wait=1.5, label="close_settings") or key_back()
 
           # 03: Field Guide
-          if tap_matching([r"\bFIELD GUIDE\b", r"\bREHBER\b", r"\bGUIDE\b"], wait=2.0, label="guide"):
+          if tap_matching([r"\bREHBER\b", r"\bFIELD GUIDE\b", r"\bGUIDE\b"], wait=2.0, label="guide"):
               shot("03_guide.png")
-              tap_matching([r"^CLOSE$", r"^KAPAT$"], wait=1.5, label="close_guide") or key_back()
+              tap_matching([r"^KAPAT$", r"^CLOSE$"], wait=1.5, label="close_guide") or key_back()
 
           # 04..07: Profile Hub Tabs (Profile / Shop / Wardrobe / Battle Pass)
           opened_hub = tap_matching(
-              [r"^SHOP$", r"^MAĞAZA$", r"^WARDROBE$", r"^DOLABIM$", r"LV\s+\d+", r"\bBP\b"],
+              [r"^MAĞAZA$", r"^SHOP$", r"^DOLABIM$", r"^WARDROBE$", r"LV\s+\d+", r"\bBP\b"],
               wait=2.4,
               label="open_hub",
           )
           if opened_hub:
-              if tap_matching([r"^PROFILE$", r"^PROFİL$"], wait=1.8, label="tab_profile"):
+              if tap_matching([r"^PROFİL$", r"^PROFILE$"], wait=1.8, label="tab_profile"):
                   shot("04_profile_tab.png")
               else:
                   shot("04_hub_initial.png")
-              if tap_matching([r"^SHOP$", r"^MAĞAZA$"], wait=1.8, label="tab_shop"):
+              if tap_matching([r"^MAĞAZA$", r"^SHOP$"], wait=1.8, label="tab_shop"):
                   shot("05_shop_tab.png")
-              if tap_matching([r"^WARDROBE$", r"^DOLABIM$"], wait=1.8, label="tab_wardrobe"):
+              if tap_matching([r"^DOLABIM$", r"^WARDROBE$"], wait=1.8, label="tab_wardrobe"):
                   shot("06_wardrobe_tab.png")
-              if tap_matching([r"BATTLE PASS", r"SAVAŞ BİLETİ"], wait=1.8, label="tab_battle_pass"):
+              if tap_matching([r"SAVAŞ BİLETİ", r"BATTLE PASS"], wait=1.8, label="tab_battle_pass"):
                   shot("07_battle_pass_tab.png")
-              tap_matching([r"^CLOSE$", r"^KAPAT$"], wait=1.5, label="close_hub") or key_back()
+              tap_matching([r"^KAPAT$", r"^CLOSE$"], wait=1.5, label="close_hub") or key_back()
 
           # 08: Online Lobby / Server Browser
-          if tap_matching([r"ONLINE LOBBY", r"ÇEVRİMİÇİ", r"\bONLINE\b"], wait=2.2, label="online_lobby"):
+          if tap_matching([r"ÇEVRİMİÇİ", r"ONLINE LOBBY", r"\bONLINE\b"], wait=2.4, label="online_lobby"):
               shot("08_online_lobby.png")
-              tap_matching([r"^BACK$", r"^GERİ$", r"^CLOSE$", r"^KAPAT$"], wait=1.5, label="close_online") or key_back()
+              tap_matching([r"^GERİ$", r"^BACK$", r"^KAPAT$", r"^CLOSE$"], wait=1.5, label="close_online") or key_back()
 
           # 09: Solo Setup Sheet / Level Picker
-          if tap_matching([r"SOLO EXPEDITION", r"SOLO KEŞİF", r"\bSOLO\b"], wait=2.2, label="solo_setup"):
+          if tap_matching([r"SOLO KEŞİF", r"SOLO EXPEDITION", r"\bSOLO\b"], wait=2.2, label="solo_setup"):
               shot("09_solo_setup.png")
               if tap_matching(
-                  [r"^LAUNCH$", r"^BAŞLAT$", r"^DEPLOY$", r"KEŞFE BAŞLA", r"\bSTART\b"],
-                  wait=6.0,
+                  [r"^BAŞLAT$", r"^LAUNCH$", r"KEŞFE BAŞLA", r"^DEPLOY$", r"\bSTART\b"],
+                  wait=6.5,
                   label="start_solo",
               ):
                   shot("10_gameplay_hud.png")
-                  # Wait briefly and capture second frame to confirm stability
                   time.sleep(2.0)
                   shot("11_gameplay_hud_t2.png")
           PY
@@ -191,28 +222,54 @@ jobs:
           echo "Installing $APK ..."
           adb wait-for-device
           adb shell input keyevent 82 || true
+          adb shell settings put secure immersive_mode_confirmations confirmed || true
           adb shell wm size || true
           adb shell wm density || true
           adb install -r "$APK"
           adb logcat -c
           adb shell am start -W -n com.the.backrooms/com.liminal.backrooms.MainActivity
-          sleep 8
+          sleep 10
+          APP_PID="$(adb shell pidof com.the.backrooms | tr -d '\r' || true)"
+          echo "App PID after launch: ${APP_PID:-MISSING}"
 
           CAPTURE_RC=0
           python3 qa_capture.py || CAPTURE_RC=$?
 
           echo "=== Capturing logcat diagnostics ==="
           adb logcat -d -v time > qa_shots/logcat_full.txt || true
-          grep -E "(FATAL EXCEPTION|AndroidRuntime|UnsatisfiedLinkError|ClassNotFoundException|SIGSEGV|SIGABRT|backrooms|Backrooms|NativeBridge)" qa_shots/logcat_full.txt | head -n 160 > qa_shots/logcat_summary.txt || true
+          grep -E "(FATAL EXCEPTION|UnsatisfiedLinkError|SIGSEGV|SIGABRT|ANR in com\.the\.backrooms|m\.the\.backrooms|com\.the\.backrooms|libbackrooms|NativeBridge|Backrooms|AAudio|EGL_emulation)" qa_shots/logcat_full.txt | head -n 200 > qa_shots/logcat_summary.txt || true
           echo "--- logcat_summary.txt ---"
           cat qa_shots/logcat_summary.txt || true
           echo "--- qa_shots/ ---"
           ls -la qa_shots/
 
-          if grep -qE "(FATAL EXCEPTION|UnsatisfiedLinkError|ClassNotFoundException|SIGSEGV|SIGABRT)" qa_shots/logcat_summary.txt; then
-            echo "::error::Crash detected in emulator logcat!"
-            exit 1
-          fi
+          # Verify app-scoped crashes only (ignore unrelated Android Settings SliceDataConverter warnings)
+          APP_PID="$APP_PID" python3 - <<'CHECK_CRASH'
+          import os, re, sys
+          from pathlib import Path
+          txt = Path("qa_shots/logcat_full.txt").read_text(errors="replace")
+          pid = os.environ.get("APP_PID", "").strip()
+          app_errors = []
+          lines = txt.splitlines()
+          for i, line in enumerate(lines):
+              if "FATAL EXCEPTION" in line:
+                  ctx = "\n".join(lines[i:i+5])
+                  if "com.the.backrooms" in ctx or "com.liminal.backrooms" in ctx or (pid and f"({pid.rjust(5)})" in line):
+                      app_errors.append(ctx)
+              elif ("SIGSEGV" in line or "SIGABRT" in line or "UnsatisfiedLinkError" in line) and (
+                  "backrooms" in line.lower() or "liminal" in line.lower() or (pid and re.search(rf"\(\s*{re.escape(pid)}\)", line))
+              ):
+                  app_errors.append(line)
+              elif "ANR in com.the.backrooms" in line or "Application Not Responding: com.the.backrooms" in line:
+                  app_errors.append(line)
+          if app_errors:
+              print("::error::App crash/ANR detected in logcat!\n" + "\n---\n".join(app_errors[:5]))
+              sys.exit(1)
+          if not pid:
+              print("::error::com.the.backrooms process was not running after launch!")
+              sys.exit(1)
+          print(f"App crash check PASSED (pid={pid}, 0 app crashes/ANRs).")
+          CHECK_CRASH
           exit "$CAPTURE_RC"
           SH
           chmod +x qa_run.sh
